@@ -514,6 +514,67 @@ func TestCSSEntryPoints(t *testing.T) {
 	})
 }
 
+// TestStartTagOverLinesOfAnElementLeftAsWritten states that an element the
+// formatter leaves as written, because its white-space is unknown (a
+// class, with author CSS unknown) or preserved (pre), stays whole only
+// when its content spans lines. A line break between its attributes is
+// inside the tag, where white-space is never rendered: the tag's lines are
+// re-indented, and an element of unknown white-space no longer keeps its
+// list of siblings as written.
+func TestStartTagOverLinesOfAnElementLeftAsWritten(t *testing.T) {
+	for _, tt := range []struct {
+		name, input, want string
+		// known is whether the author CSS is known: with it an element with
+		// a class is sure, and only one that preserves white-space, as pre
+		// does, is left as written.
+		known bool
+	}{
+		{
+			name:  "pre with its start tag over two lines keeps its content",
+			known: true,
+			input: "<div>\n      <p>hi</p>\n<pre class=\"x\"\n   id=\"y\">a  b</pre>\n</div>",
+			want:  "<div>\n\t<p>hi</p>\n\t<pre class=\"x\"\n\t\tid=\"y\">a  b</pre>\n</div>",
+		},
+		{
+			name:  "pre whose content is over two lines stays as written",
+			known: true,
+			input: "<div>\n      <p>hi</p>\n<pre class=\"x\"\n   id=\"y\">a\n  b</pre>\n</div>",
+			want:  "<div>\n\t<p>hi</p>\n<pre class=\"x\"\n   id=\"y\">a\n  b</pre>\n</div>",
+		},
+		{
+			name:  "start tag over two lines",
+			input: "<div>\n      <p>hi</p>\n<a class=\"select\"\n   href=\"/x\">x</a>\n</div>",
+			want:  "<div>\n\t<p>hi</p>\n\t<a class=\"select\"\n\t\thref=\"/x\">x</a>\n</div>",
+		},
+		{
+			name:  "void element's start tag over two lines",
+			input: "<div>\n      <p>hi</p>\n<img class=\"select\"\n   src=\"/x\">\n</div>",
+			want:  "<div>\n\t<p>hi</p>\n\t<img class=\"select\"\n\t\tsrc=\"/x\">\n</div>",
+		},
+		{
+			name:  "start tag over two lines beside the list",
+			input: "<div>\n      <p>hi</p>\n</div>\n<a id=\"select\"\n   href=\"/x\">x</a>",
+			want:  "<div>\n\t<p>hi</p>\n</div>\n<a id=\"select\"\n\thref=\"/x\">x</a>",
+		},
+		{
+			name:  "content over two lines stays as written, and its list with it",
+			input: "<div>\n      <p>hi</p>\n<a class=\"select\">x\ny</a>\n</div>",
+			want:  "<div>\n      <p>hi</p>\n<a class=\"select\">x\ny</a>\n</div>",
+		},
+		{
+			name:  "start tag and content over lines stay as written",
+			input: "<div>\n      <p>hi</p>\n<a class=\"select\"\n   href=\"/x\">x\ny</a>\n</div>",
+			want:  "<div>\n      <p>hi</p>\n<a class=\"select\"\n   href=\"/x\">x\ny</a>\n</div>",
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := format.Source("t.gohtml", tt.input, format.Styles(analysis.WhitespaceOptions{AuthorCSSKnown: tt.known}))
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got, "Source(%q)", tt.input)
+		})
+	}
+}
+
 // TestUnparsedMarkup checks markup the template parser reads as text but
 // the browser reads as a tag. When it changes how the rest of the file
 // tokenizes (a raw text start tag with a < in an attribute name, a bogus

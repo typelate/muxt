@@ -219,12 +219,14 @@ func (e *emitter) list(key htt.Node, children []htt.Node, depth, closeDepth int,
 // frozenList reports whether the list key has a line that must stay as
 // written because the formatter cannot tell its white-space (cls.unsure):
 // a preserved run starting a line of a list whose white-space is
-// unknown, or a multi-line unsure element wherever it starts. Defines
-// do not count: they are not part of the list's layout.
+// unknown, or an unsure element whose content spans lines, wherever it
+// starts. A line break inside its start tag does not count: white-space
+// between attributes is never rendered. Defines do not count: they are
+// not part of the list's layout.
 func (e *emitter) frozenList(key htt.Node, items []htt.Node) bool {
 	unsure := e.cls.unsure[key]
 	for _, item := range items {
-		if el, ok := item.(*htt.HTMLElementNode); ok && e.cls.unsure[el] && e.spansLines(el.Start(), elementEnd(el)) {
+		if el, ok := item.(*htt.HTMLElementNode); ok && e.cls.unsure[el] && e.spansLines(el.AttrEnd, elementEnd(el)) {
 			return true
 		}
 	}
@@ -361,7 +363,14 @@ func (e *emitter) branch(b *htt.BranchNode, depth int, frozen bool) {
 
 func (e *emitter) element(el *htt.HTMLElementNode, depth, after int, open []openOptional, frozen, afterAsWritten bool) {
 	if e.opaque[el] {
-		return // as written, start tag included (spec §3 item 4)
+		// As written (spec §3 item 4). The start tag is as written too
+		// when the content spans lines, so the element keeps its own
+		// columns; a tag that only wraps its attributes is reindented
+		// like any other, since nothing between attributes is rendered.
+		if !frozen && !e.spansLines(el.AttrEnd, elementEnd(el)) {
+			e.startTag(el, depth)
+		}
+		return
 	}
 	if !frozen {
 		e.startTag(el, depth)
@@ -398,12 +407,13 @@ func (e *emitter) element(el *htt.HTMLElementNode, depth, after int, open []open
 // continuation lines cannot shift by its first line's change
 // (shiftComment). The run before it, which starts its first line, is
 // left as written too, so it keeps its own columns (spec §3 item 4). An
-// element or define that fits on a line has its line reindented; line
-// breaks inside printed actions do not count (spansLines).
+// element whose content fits on a line, or a define that does, has its
+// line reindented; line breaks inside an element's start tag and inside
+// printed actions do not count (spansLines).
 func (e *emitter) leftWhole(key htt.Node, i int, n htt.Node, depth int) bool {
 	switch n := n.(type) {
 	case *htt.HTMLElementNode:
-		return e.opaque[n] && e.spansLines(n.Start(), elementEnd(n))
+		return e.opaque[n] && e.spansLines(n.AttrEnd, elementEnd(n))
 	case *htt.DefineNode:
 		return e.asWrittenDefine[n] && e.spansLines(n.Start(), n.End()) ||
 			n.Body != nil && e.spansLines(n.Start(), n.Body.Start())
