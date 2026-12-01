@@ -181,6 +181,20 @@ func TestSourceRegions(t *testing.T) {
 			want: []format.Region{{Line: 2, Col: 15, Reason: format.ReasonCalledWhereKept}},
 		},
 		{
+			name: "file that starts with a muxt:fmt off nothing ends",
+			src:  "{{/* muxt:fmt off */}}\n<div>\n<p>\nx\n</p>\n</div>\n",
+			want: []format.Region{{Line: 1, Col: 1, Reason: format.ReasonDirective, Verb: "off"}},
+		},
+		{
+			name: "file that starts with a muxt:fmt off after a blank line",
+			src:  "\n  {{/* muxt:fmt off */}}\n<p>\nx\n</p>\n",
+			want: []format.Region{{Line: 2, Col: 3, Reason: format.ReasonDirective, Verb: "off"}},
+		},
+		{
+			name: "file that starts with a muxt:fmt off and has one line",
+			src:  "{{/* muxt:fmt off */}}<p>x</p>\n",
+		},
+		{
 			name: "define called where white-space is collapsed",
 			src:  "<div>{{template \"a\"}}</div>\n{{define \"a\"}}\n<p>\nx\n</p>\n{{end}}\n",
 		},

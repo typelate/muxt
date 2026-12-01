@@ -304,19 +304,19 @@ func (s *directiveScanner) skipRange(key htt.Node, from, to int) {
 	}
 }
 
-// startsWithWholeFile reports whether the first thing in the file is a muxt:fmt
-// off that nothing ends (spec §7.2). A muxt:fmt preserve there keeps only
-// the next node, as anywhere else.
-func (d *directives) startsWithWholeFile(root *htt.ListNode) bool {
+// wholeFile reports whether the first thing in the file is a muxt:fmt
+// off that nothing ends (spec §7.2), and returns that directive's span. A
+// muxt:fmt preserve there keeps only the next node, as anywhere else.
+func (d *directives) wholeFile(root *htt.ListNode) (directiveSpan, bool) {
 	for _, n := range flatten(root.Nodes) {
 		if text, ok := n.(*htt.TextNode); ok && isRunOnly(text.Text) {
 			continue
 		}
 		c, text, ok := directiveOf(n)
-		if !ok {
-			return false
+		if !ok || verbOf(text) == verbPreserve || !d.regions[c].toEnd {
+			return directiveSpan{}, false
 		}
-		return verbOf(text) != verbPreserve && d.regions[c].toEnd
+		return directiveSpan{start: d.commentStart(c), from: d.commentEnd(c), end: d.regions[c].end, verb: verbOf(text)}, true
 	}
-	return false
+	return directiveSpan{}, false
 }

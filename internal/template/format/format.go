@@ -225,8 +225,12 @@ func SourceRegions(filename, src string, opts ...Option) (string, []Region, erro
 	if err != nil {
 		return "", nil, err
 	}
-	if dir.startsWithWholeFile(tree.Root) {
-		return src, nil, nil
+	if whole, ok := dir.wholeFile(tree.Root); ok {
+		var spans []keptSpan
+		if hasLineToReindent(src) {
+			spans = append(spans, keptSpan{start: whole.start, end: len(src), reason: ReasonDirective, verb: whole.verb})
+		}
+		return src, placeRegions(src, spans), nil
 	}
 	var (
 		out   string

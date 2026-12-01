@@ -42,3 +42,10 @@ func placeRegions(src string, spans []keptSpan) []Region {
 	}
 	return regions
 }
+
+// hasLineToReindent reports whether src has a line a change could move:
+// more than one, its final line break aside. A file left as written whole
+// is a region only then.
+func hasLineToReindent(src string) bool {
+	return strings.Contains(strings.TrimRight(src, "\n"), "\n")
+}
