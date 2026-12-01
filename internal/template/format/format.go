@@ -260,7 +260,7 @@ func SourceRegions(filename, src string, opts ...Option) (string, []Region, erro
 			return "", nil, err
 		}
 	}
-	return out, placeRegions(src, spans), nil
+	return out, collapseUnread(placeRegions(src, spans)), nil
 }
 
 // checkReparse reports errActionChanged unless out, the formatted source

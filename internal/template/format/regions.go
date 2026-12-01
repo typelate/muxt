@@ -43,6 +43,21 @@ func placeRegions(src string, spans []keptSpan) []Region {
 	return regions
 }
 
+// collapseUnread returns the one region at 1:1 with ReasonSheetsUnread when
+// regions holds one with that reason, and regions as they are otherwise.
+// With a stylesheet unread every element of the file may have any
+// white-space, so the file is left as written as a whole and a list of
+// regions of that one reason would only repeat itself; what else the file
+// leaves as written for another reason is not told.
+func collapseUnread(regions []Region) []Region {
+	for _, r := range regions {
+		if r.Reason == ReasonSheetsUnread {
+			return []Region{{Line: 1, Col: 1, Reason: ReasonSheetsUnread}}
+		}
+	}
+	return regions
+}
+
 // keptWhole is the span of all of src, left as written for why, or none
 // when src has no line to reindent.
 func keptWhole(src string, why Reason) []keptSpan {

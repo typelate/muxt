@@ -84,6 +84,30 @@ func TestSourceRegions(t *testing.T) {
 			want: []format.Region{{Line: 1, Col: 1, Reason: format.ReasonSheetsUnread}},
 		},
 		{
+			name: "unread stylesheet and two elements make one region",
+			src:  "<p>\na\n</p>\n<p>\nb\n</p>\n",
+			opts: []format.Option{format.Styles(analysis.WhitespaceOptions{MissingSheets: true})},
+			want: []format.Region{{Line: 1, Col: 1, Reason: format.ReasonSheetsUnread}},
+		},
+		{
+			name: "unread stylesheet and an element further down make one region at the start",
+			src:  "<h1>x</h1>\n<p>\na\n</p>\n",
+			opts: []format.Option{format.Styles(analysis.WhitespaceOptions{MissingSheets: true})},
+			want: []format.Region{{Line: 1, Col: 1, Reason: format.ReasonSheetsUnread}},
+		},
+		{
+			name: "unread stylesheet leaves out the regions of other reasons",
+			src:  "{{if .A}}\n<pre>\nx\n</pre>\n{{end}}\n<p>\na\n</p>\n",
+			opts: []format.Option{format.Styles(analysis.WhitespaceOptions{MissingSheets: true})},
+			want: []format.Region{{Line: 1, Col: 1, Reason: format.ReasonSheetsUnread}},
+		},
+		{
+			name: "unread stylesheet and a pre alone keeps the raw text element",
+			src:  "<pre>\nx\n</pre>\n",
+			opts: []format.Option{format.Styles(analysis.WhitespaceOptions{MissingSheets: true})},
+			want: []format.Region{{Line: 1, Col: 1, Reason: format.ReasonRawText}},
+		},
+		{
 			name: "rule that may match sets white-space",
 			src:  "<style>.a{white-space:pre}</style>\n<p class=\"{{.C}}\">\nx\n</p>\n",
 			opts: []format.Option{format.Styles(analysis.WhitespaceOptions{AuthorCSSKnown: true})},
