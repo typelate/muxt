@@ -236,9 +236,12 @@ func opaqueByNature(el *htt.HTMLElementNode, svg bool) bool {
 // opaqueReason is why el, which isOpaque, is written as it is: the reason
 // of its tag, then of its nature.
 func opaqueReason(el *htt.HTMLElementNode) Reason {
-	switch r := opaqueTagReason(strings.ToLower(el.TagName)); r {
-	case ReasonRawText:
+	tag := strings.ToLower(el.TagName)
+	switch r := opaqueTagReason(tag); {
+	case r == ReasonRawText:
 		return r
+	case strings.Contains(tag, "-"):
+		return ReasonCustomElement
 	}
 	return ReasonNone
 }
