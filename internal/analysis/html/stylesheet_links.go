@@ -28,9 +28,9 @@ type StaticAssets struct {
 }
 
 // ResolveStylesheets loads the stylesheets trees link to, and those the
-// loaded sheets and <style> elements @import, through assets. missing
-// reports a link or import no route resolves to a file, and unread names
-// each such sheet once. Each sheet's Filename is its URL path. err is only a
+// loaded sheets and <style> elements @import, through assets. unread names
+// each link or import no route resolves to a file, once; it is empty when
+// every sheet was read. Each sheet's Filename is its URL path. err is only a
 // read failure other than fs.ErrNotExist.
 //
 // A link is a link element whose static rel holds the token stylesheet.
@@ -52,7 +52,7 @@ type StaticAssets struct {
 // which is not cascade order: ComputeWhitespace makes a tie between rules
 // of different sheets uncertain (rank.mayBeat), so the order of sheets
 // never decides a property.
-func ResolveStylesheets(trees []*htt.Tree, assets []StaticAssets) (sheets []Stylesheet, missing bool, unread []UnreadSheet, err error) {
+func ResolveStylesheets(trees []*htt.Tree, assets []StaticAssets) (sheets []Stylesheet, unread []UnreadSheet, err error) {
 	r := stylesheetResolver{assets: assets, loaded: make(map[string]int), reported: make(map[string]bool)}
 	for _, t := range trees {
 		if t == nil || t.Root == nil {
@@ -73,10 +73,10 @@ func ResolveStylesheets(trees []*htt.Tree, assets []StaticAssets) (sheets []Styl
 			}
 		})
 		if r.err != nil {
-			return nil, false, nil, r.err
+			return nil, nil, r.err
 		}
 	}
-	return r.sheets, r.missing, r.unread, nil
+	return r.sheets, r.unread, nil
 }
 
 // UnreadSheet is a stylesheet ResolveStylesheets could not read: one entry
@@ -108,7 +108,6 @@ type stylesheetResolver struct {
 	// no file is there.
 	loaded   map[string]int
 	sheets   []Stylesheet
-	missing  bool
 	unread   []UnreadSheet
 	reported map[string]bool // the References in unread
 	err      error
@@ -117,7 +116,6 @@ type stylesheetResolver struct {
 // unreadSheet records a sheet that could not be read, unless an earlier link
 // or import named it.
 func (r *stylesheetResolver) unreadSheet(sheet UnreadSheet) {
-	r.missing = true
 	if r.reported[sheet.Reference] {
 		return
 	}

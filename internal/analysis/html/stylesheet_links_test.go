@@ -60,10 +60,11 @@ func TestResolveStylesheets(t *testing.T) {
 	} {
 		t.Run(test.source, func(t *testing.T) {
 			trees := []*htt.Tree{parseWhitespaceTree(t, "t.gohtml", test.source)}
-			sheets, missing, _, err := ResolveStylesheets(trees, assets)
+			sheets, unread, err := ResolveStylesheets(trees, assets)
 			if err != nil {
 				t.Fatalf("ResolveStylesheets(%q) error: %v", test.source, err)
 			}
+			missing := len(unread) > 0
 			var got []string
 			for _, sheet := range sheets {
 				got = append(got, sheet.Filename)
@@ -85,7 +86,7 @@ func (permissionFS) Open(name string) (fs.File, error) {
 func TestResolveStylesheetsReadError(t *testing.T) {
 	const source = `<link rel="stylesheet" href="/static/x.css">`
 	trees := []*htt.Tree{parseWhitespaceTree(t, "t.gohtml", source)}
-	_, _, _, err := ResolveStylesheets(trees, []StaticAssets{{Prefix: "/static/", Files: permissionFS{}}})
+	_, _, err := ResolveStylesheets(trees, []StaticAssets{{Prefix: "/static/", Files: permissionFS{}}})
 	if !errors.Is(err, fs.ErrPermission) {
 		t.Errorf("ResolveStylesheets(%q) error = %v, want fs.ErrPermission", source, err)
 	}
@@ -143,9 +144,9 @@ func TestResolvedStylesheetsWhitespace(t *testing.T) {
 	} {
 		t.Run(test.source, func(t *testing.T) {
 			trees := []*htt.Tree{parseWhitespaceTree(t, "t.gohtml", test.source)}
-			sheets, missing, _, err := ResolveStylesheets(trees, assets)
-			if err != nil || missing {
-				t.Fatalf("ResolveStylesheets(%q) = _, %v, %v; want no missing sheet and no error", test.source, missing, err)
+			sheets, unread, err := ResolveStylesheets(trees, assets)
+			if err != nil || len(unread) > 0 {
+				t.Fatalf("ResolveStylesheets(%q) = _, %+v, %v; want no unread sheet and no error", test.source, unread, err)
 			}
 			el := queryElement(t, trees, `span`)
 			got := ComputeWhitespace(trees, WhitespaceOptions{Sheets: sheets, AuthorCSSKnown: true})[el]
@@ -175,9 +176,9 @@ func TestResolveStylesheetsAllRead(t *testing.T) {
 	} {
 		t.Run(source, func(t *testing.T) {
 			trees := []*htt.Tree{parseWhitespaceTree(t, "t.gohtml", source)}
-			_, missing, unread, err := ResolveStylesheets(trees, assets)
-			if err != nil || missing || len(unread) != 0 {
-				t.Errorf("ResolveStylesheets(%q) = _, %v, %+v, %v; want no missing sheet, nothing unread and no error", source, missing, unread, err)
+			_, unread, err := ResolveStylesheets(trees, assets)
+			if err != nil || len(unread) != 0 {
+				t.Errorf("ResolveStylesheets(%q) = _, %+v, %v; want nothing unread and no error", source, unread, err)
 			}
 		})
 	}
@@ -309,7 +310,7 @@ func TestResolveStylesheetsUnread(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			trees := []*htt.Tree{parseWhitespaceTree(t, "t.gohtml", test.source)}
-			_, _, unread, err := ResolveStylesheets(trees, assets)
+			_, unread, err := ResolveStylesheets(trees, assets)
 			if err != nil {
 				t.Fatalf("ResolveStylesheets(%q) error: %v", test.source, err)
 			}
