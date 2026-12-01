@@ -67,7 +67,7 @@ A run with no flags in the directory of a [`muxt.json`](muxt-json.md) is keyed, 
 | `--use-receiver-type` | | Type whose method signatures give each call its parameter and result types ([type resolution](call-parameters.md#type-resolution)). Accepted by the root command and `generate`; `check` reads it from the generated file. |
 | `--use-receiver-type-package` | current package | Import path that holds `--use-receiver-type`. Accepted by the root command and `generate`. |
 | `--format` | `text` | `text` or `json`. Accepted by the root command, `explore-module`, the list commands, and `test-template-mutations`. |
-| `-v, --verbose` | `false` | More output; each command page says what. Accepted by every command but `fmt`, `documentation`, `completion`, `help`, `generate config` and `generate def`; `list-template-calls`, `list-template-callers`, `explore-module` and `generate-fake-server` accept it and print no more. `muxt --version` prints what `muxt version` prints. |
+| `-v, --verbose` | `false` | More output; each command page says what. Accepted by every command but `test`, `documentation`, `completion`, `help`, `generate config` and `generate def`; `fmt` prints the regions it leaves as written ([fmt](commands/fmt.md#what-is-left-as-written)); `list-template-calls`, `list-template-callers`, `explore-module` and `generate-fake-server` accept it and print no more. `muxt --version` prints what `muxt version` prints. |
 
 ```bash
 muxt -C ./web generate --use-receiver-type=Server
