@@ -1,0 +1,25 @@
+# A file outside any Go package has no known author CSS: an element with
+# a class is left as written, and fmt notes it once. The exit status is
+# the one -l gives without the note.
+
+muxt fmt -l .
+! stdout .
+cmp stderr want-err.txt
+muxt fmt -w .
+cmp stderr want-err.txt
+cmp page.gohtml page.orig
+
+-- page.gohtml --
+<ul class="menu">
+<li>one</li>
+</ul>
+-- other.gohtml --
+<p class="menu">
+<b>two</b>
+</p>
+-- page.orig --
+<ul class="menu">
+<li>one</li>
+</ul>
+-- want-err.txt --
+warning: other.gohtml: no Go package embeds this file; elements with a class or id are left as written
