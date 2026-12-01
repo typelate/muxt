@@ -325,17 +325,14 @@ func hasAttribute(attrs []htt.Node, name string) bool {
 	return false
 }
 
-// isShadowHost reports whether el may get a shadow root, under whose CSS
-// the browser lays out its slotted light-DOM text: a customized built-in
-// element (an is attribute, in a branch too), or the host of a
-// declarative shadow root (a template child with shadowrootmode, or the
-// legacy shadowroot). A template without either is an ordinary template:
-// its contents are cloned into unknown places, and the formatter
-// reindents them as collapsing content (WHATWG rulings).
+// isShadowHost reports whether el is the host of a declarative shadow
+// root (a template child with shadowrootmode, or the legacy shadowroot),
+// under whose CSS the browser lays out its slotted light-DOM text. A
+// template without either is an ordinary template: its contents are
+// cloned into unknown places, and the formatter reindents them as
+// collapsing content (WHATWG rulings). A customized built-in element (an
+// is attribute) is a custom element (natureReason).
 func isShadowHost(el *htt.HTMLElementNode) bool {
-	if hasAttribute(el.Attr, "is") {
-		return true
-	}
 	var visit func(nodes []htt.Node) bool
 	visit = func(nodes []htt.Node) bool {
 		for _, n := range nodes {
