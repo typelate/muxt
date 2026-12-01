@@ -4,14 +4,19 @@ import (
 	"slices"
 	"testing"
 
+	analysis "github.com/typelate/muxt/internal/analysis/html"
 	"github.com/typelate/muxt/internal/template/format"
 )
 
 // TestSourceRegions: each row is one behavior. Regions are compared as
 // values, so rewording a phrase never fails a row.
 func TestSourceRegions(t *testing.T) {
+	// The package is known, so only the action in style makes an element's
+	// white-space unknown.
+	unknownStyle := []format.Option{format.Styles(analysis.WhitespaceOptions{AuthorCSSKnown: true})}
 	for _, tt := range []struct {
 		name, src string
+		opts      []format.Option
 		want      []format.Region
 	}{
 		{
@@ -72,9 +77,73 @@ func TestSourceRegions(t *testing.T) {
 			src:  "<div>\n<p style=\"white-space: pre\">\nx\n</p>\n</div>\n",
 			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonPreservedByCSS}},
 		},
+		{
+			name: "stylesheet that could not be read",
+			src:  "<p>\nx\n</p>\n",
+			opts: []format.Option{format.Styles(analysis.WhitespaceOptions{MissingSheets: true})},
+			want: []format.Region{{Line: 1, Col: 1, Reason: format.ReasonSheetsUnread}},
+		},
+		{
+			name: "rule that may match sets white-space",
+			src:  "<style>.a{white-space:pre}</style>\n<p class=\"{{.C}}\">\nx\n</p>\n",
+			opts: []format.Option{format.Styles(analysis.WhitespaceOptions{AuthorCSSKnown: true})},
+			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonRuleMayMatch, Also: format.AlsoSiblings}},
+		},
+		{
+			name: "class and no package embedding the file",
+			src:  "<p class=\"a\">\nx\n</p>\n",
+			want: []format.Region{{Line: 1, Col: 1, Reason: format.ReasonNoPackage}},
+		},
+		{
+			name: "two causes keep the first the analysis finds",
+			src:  "<p class=\"{{.C}}\" style=\"{{.S}}\">\nx\n</p>\n",
+			want: []format.Region{{Line: 1, Col: 1, Reason: format.ReasonStyleMayChange}},
+		},
+		{
+			name: "unsure element alone keeps no siblings",
+			src:  "<p style=\"{{.S}}\">\nx\n</p>\n",
+			opts: unknownStyle,
+			want: []format.Region{{Line: 1, Col: 1, Reason: format.ReasonStyleMayChange}},
+		},
+		{
+			name: "unsure element with an element sibling on another line keeps its siblings",
+			src:  "<div>\n<p>\na\n</p>\n<p style=\"{{.S}}\">\nx\n</p>\n</div>\n",
+			opts: unknownStyle,
+			want: []format.Region{{Line: 5, Col: 1, Reason: format.ReasonStyleMayChange, Also: format.AlsoSiblings}},
+		},
+		{
+			name: "unsure element with text on another line keeps its siblings",
+			src:  "<div>\nhello\n<p style=\"{{.S}}\">\nx\n</p>\n</div>\n",
+			opts: unknownStyle,
+			want: []format.Region{{Line: 3, Col: 1, Reason: format.ReasonStyleMayChange, Also: format.AlsoSiblings}},
+		},
+		{
+			name: "unsure element with a sibling on its last line keeps no siblings",
+			src:  "<div>\n<p style=\"{{.S}}\">\nx\n</p><b>y</b>\n</div>\n",
+			opts: unknownStyle,
+			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonStyleMayChange}},
+		},
+		{
+			name: "unsure element with a sibling on its first line keeps no siblings",
+			src:  "<div>\n<b>y</b><p style=\"{{.S}}\">\nx\n</p>\n</div>\n",
+			opts: unknownStyle,
+			want: []format.Region{{Line: 2, Col: 9, Reason: format.ReasonStyleMayChange}},
+		},
+		{
+			name: "unsure element in a branch with lines of its own keeps the branch",
+			src:  "{{if .A}}\n<p style=\"{{.S}}\">\nx\n</p>\n{{end}}\n",
+			opts: unknownStyle,
+			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonStyleMayChange, Also: format.AlsoBranch}},
+		},
+		{
+			name: "unsure element filling its branch's lines keeps no branch",
+			src:  "{{if .A}}<p style=\"{{.S}}\">\nx\n</p>{{end}}\n",
+			opts: unknownStyle,
+			want: []format.Region{{Line: 1, Col: 10, Reason: format.ReasonStyleMayChange}},
+		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			_, got, err := format.SourceRegions("a.gohtml", tt.src)
+			_, got, err := format.SourceRegions("a.gohtml", tt.src, tt.opts...)
 			if err != nil {
 				t.Fatalf("SourceRegions(%q) error: %v", tt.src, err)
 			}

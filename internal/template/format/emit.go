@@ -184,7 +184,16 @@ func (e *emitter) inVerbatim(offset int) bool {
 // its opener, body and {{end}} are at column 0 whatever list it is in.
 func (e *emitter) list(key htt.Node, children []htt.Node, depth, closeDepth int, open []openOptional, frozen, closeAsWritten bool) {
 	items, _ := splitChildren(children)
-	own := !frozen && e.frozenList(key, items) != nil
+	var cause *frozenCause
+	if !frozen {
+		cause = e.frozenList(key, items)
+	}
+	own := cause != nil
+	if own {
+		// Before the items: of spans that start together the first
+		// recorded is the region, and an item's own comes after.
+		e.keepFrozen(cause, e.alsoSiblings(cause))
+	}
 	for i, item := range items {
 		if el, ok := item.(*htt.HTMLElementNode); ok {
 			depth, open = impliedEnds(strings.ToLower(el.TagName), depth, open)
@@ -196,8 +205,11 @@ func (e *emitter) list(key htt.Node, children []htt.Node, depth, closeDepth int,
 		}
 		sub := frozen || own
 		island := e.leftWhole(key, i, item, d)
-		if b := branchOf(item); b != nil && !sub && e.frozenBranch(b) != nil {
-			island, sub = true, true
+		if b := branchOf(item); b != nil && !sub {
+			if c := e.frozenBranch(b); c != nil {
+				island, sub = true, true
+				e.keepFrozen(c, e.alsoBranch(c, b))
+			}
 		}
 		if !island && (define || !frozen && !own) {
 			if g, ok := e.cls.gaps[gapKey{key, i}]; ok {
@@ -389,7 +401,7 @@ func (e *emitter) element(el *htt.HTMLElementNode, depth, after int, open []open
 		// like any other, since nothing between attributes is rendered.
 		if !frozen {
 			if e.spansLines(el.AttrEnd, elementEnd(el)) {
-				e.keep(el.Start(), elementEnd(el), e.cls.why[el].reason)
+				e.keep(el.Start(), elementEnd(el), e.cls.why[el].reason, AlsoNone)
 			} else {
 				e.startTag(el, depth)
 			}
@@ -423,13 +435,52 @@ func (e *emitter) element(el *htt.HTMLElementNode, depth, after int, open []open
 	e.list(el, el.Children, inner, after, childOpen, frozen, afterAsWritten)
 }
 
-// keep records src[start:end] as left as written for why. A span with no
-// reason is not recorded: it prints nothing a person could act on.
-func (e *emitter) keep(start, end lex.Pos, why Reason) {
+// keep records src[start:end] as left as written for why, with what else
+// the cause keeps. A span with no reason is not recorded: it prints
+// nothing a person could act on.
+func (e *emitter) keep(start, end lex.Pos, why Reason, also Also) {
 	if why == ReasonNone {
 		return
 	}
-	e.regions = append(e.regions, keptSpan{start: int(start - e.base), end: int(end - e.base), reason: why})
+	e.regions = append(e.regions, keptSpan{start: int(start - e.base), end: int(end - e.base), reason: why, also: also})
+}
+
+// keepFrozen records what freezes a list as left as written.
+func (e *emitter) keepFrozen(c *frozenCause, also Also) {
+	e.keep(c.start, c.end, c.blame.reason, also)
+}
+
+// alsoSiblings is AlsoSiblings when c, an unsure element, keeps a sibling
+// of its list as written that it does not share a line with: one that
+// starts on a line outside the lines of c. A text sibling starts at its
+// first byte that is not white space. A sibling on c's own lines had its
+// line left as written anyway.
+func (e *emitter) alsoSiblings(c *frozenCause) Also {
+	if !c.element {
+		return AlsoNone
+	}
+	for _, item := range c.items {
+		at := item.Start()
+		switch item := item.(type) {
+		case *htt.DefineNode:
+			continue
+		case *htt.TextNode:
+			at += lex.Pos(len(item.Text) - len(bytes.TrimLeft(item.Text, " \t\n\r\f")))
+		}
+		if at < c.start && e.spansLines(at, c.start) || at >= c.end && e.spansLines(c.end, at) {
+			return AlsoSiblings
+		}
+	}
+	return AlsoNone
+}
+
+// alsoBranch is AlsoBranch when c, an unsure element in a body of b, is
+// not all of the branch's lines: b has a line outside those of c.
+func (e *emitter) alsoBranch(c *frozenCause, b *htt.BranchNode) Also {
+	if c.element && (e.spansLines(b.Start(), c.start) || e.spansLines(c.end, b.End())) {
+		return AlsoBranch
+	}
+	return AlsoNone
 }
 
 // leftWhole reports whether n, item i of the list key at depth, is left
