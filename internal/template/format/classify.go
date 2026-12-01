@@ -1033,10 +1033,12 @@ func unsureMisnested(root *htt.ListNode, styles analysis.Whitespaces, moved anal
 			asIs, wholeWhy = true, b
 		}
 	}
-	misnested := blame{reason: ReasonMisnested, at: noPlace}
-	flagged := make(map[lex.Pos]bool)
+	// flagged are the elements the browser may build differently, by
+	// start offset, with why and where the markup that flagged each is.
+	// The first to flag an element stays.
+	flagged := make(flags)
 	for _, d := range analysis.CheckStructure(tree) {
-		flagged[d.Pos] = true
+		flagged.add(d.Pos, blame{reason: ReasonMisnested, at: d.Pos})
 	}
 	// closes maps a list item to the ancestor its start tag closes; the
 	// browser pops every element up to that ancestor.
@@ -1073,9 +1075,11 @@ func unsureMisnested(root *htt.ListNode, styles analysis.Whitespaces, moved anal
 				}
 			}
 			if parent := nearestElement(path); parent != nil {
-				flagged[parent.Start()] = true
 				if kind == unreadTag {
+					flagged.add(parent.Start(), unread)
 					asWritten = append(asWritten, blamed{parent, unread})
+				} else {
+					flagged.add(parent.Start(), blame{reason: ReasonMisnested, at: unread.at})
 				}
 			}
 			return
@@ -1084,15 +1088,16 @@ func unsureMisnested(root *htt.ListNode, styles analysis.Whitespaces, moved anal
 		if !ok {
 			return
 		}
+		self := blame{reason: ReasonMisnested, at: el.Start()}
 		if !el.Void && !el.Closed {
-			flagged[el.Start()] = true
+			flagged.add(el.Start(), self)
 		}
 		if closed := closesListItem(el, path); closed != nil {
-			flagged[el.Start()] = true
+			flagged.add(el.Start(), self)
 			closes[el] = closed
 		}
 		if closed, k := closesParagraph(el, path); closed != nil {
-			flagged[el.Start()] = true
+			flagged.add(el.Start(), self)
 			closesP[el] = true
 			if prev, ok := closes[el]; !ok || slices.Index(path, htt.Node(prev)) > k {
 				closes[el] = closed
@@ -1102,9 +1107,9 @@ func unsureMisnested(root *htt.ListNode, styles analysis.Whitespaces, moved anal
 				// el's preformatted content.
 				parent := elementAbove(path[:k])
 				if parent == nil {
-					wholeBecause(misnested)
+					wholeBecause(self)
 				} else {
-					asWritten = append(asWritten, blamed{parent, misnested})
+					asWritten = append(asWritten, blamed{parent, self})
 				}
 			}
 		}
@@ -1112,15 +1117,15 @@ func unsureMisnested(root *htt.ListNode, styles analysis.Whitespaces, moved anal
 			// An end tag that does not pop el leaves its
 			// preformatted content running past it.
 			if whole, parent := preformattedReach(path); whole {
-				wholeBecause(misnested)
+				wholeBecause(self)
 			} else if parent != nil {
-				asWritten = append(asWritten, blamed{parent, misnested})
+				asWritten = append(asWritten, blamed{parent, self})
 			}
 		}
 		if closed := closesTable(el, path); closed != nil {
-			flagged[el.Start()] = true
+			flagged.add(el.Start(), self)
 			closes[el] = closed
-			asWritten = append(asWritten, blamed{closed, misnested})
+			asWritten = append(asWritten, blamed{closed, self})
 		}
 	})
 	if asIs {
@@ -1167,12 +1172,13 @@ func unsureMisnested(root *htt.ListNode, styles analysis.Whitespaces, moved anal
 				r.owner.members = append(r.owner.members, el)
 			}
 		}
-		if !flagged[el.Start()] {
+		cause, isFlagged := flagged[el.Start()]
+		if !isFlagged {
 			return
 		}
 		// el's own content stays el's; its ancestors' may move. el
 		// itself may be matched differently where the browser puts it.
-		g, stop := mark(path, closes[el], misnested)
+		g, stop := mark(path, closes[el], cause)
 		g.moved = append(g.moved, el)
 		if heldOpen(el, path) || closesP[el] && !el.Closed {
 			// What follows el in its reach may be el's content.
@@ -1290,7 +1296,7 @@ func (g *ownerGroup) settle(styles analysis.Whitespaces, moved analysis.MovedMat
 // (nil when it closes none), then on up to the nearest clean block. It
 // returns the node the marking stopped at: that clean block, a define,
 // block, attribute or comment, or nil at the tree root.
-func markMisnestedAncestors(marked *[]*htt.HTMLElementNode, path []htt.Node, closed *htt.HTMLElementNode, styles analysis.Whitespaces, flagged map[lex.Pos]bool) htt.Node {
+func markMisnestedAncestors(marked *[]*htt.HTMLElementNode, path []htt.Node, closed *htt.HTMLElementNode, styles analysis.Whitespaces, flagged flags) htt.Node {
 	for i := len(path) - 1; i >= 0; i-- {
 		switch p := path[i].(type) {
 		case *htt.HTMLElementNode:
@@ -1688,9 +1694,9 @@ func closesTable(el *htt.HTMLElementNode, path []htt.Node) *htt.HTMLElementNode 
 	return nil
 }
 
-func cleanBlock(el *htt.HTMLElementNode, styles analysis.Whitespaces, flagged map[lex.Pos]bool) bool {
+func cleanBlock(el *htt.HTMLElementNode, styles analysis.Whitespaces, flagged flags) bool {
 	ws, ok := styles[el]
-	if !ok || flagged[el.Start()] || repairedTags[strings.ToLower(el.TagName)] {
+	if _, isFlagged := flagged[el.Start()]; !ok || isFlagged || repairedTags[strings.ToLower(el.TagName)] {
 		return false
 	}
 	return ws.Display == analysis.DisplayBlock || ws.Display == analysis.DisplayTableInternal

@@ -39,6 +39,19 @@ func (c causes) unsure(styles analysis.Whitespaces, el *htt.HTMLElementNode, b b
 	styles[el] = ws
 }
 
+// flags holds, per start offset of an element the browser may build
+// differently from the template tree, why and where the markup that
+// flagged it is.
+type flags map[lex.Pos]blame
+
+// add flags the element starting at start for b, unless it is flagged
+// already: the first stays.
+func (f flags) add(start lex.Pos, b blame) {
+	if _, has := f[start]; !has {
+		f[start] = b
+	}
+}
+
 // reasonOf is the Reason of an analysis cause. The analysis names causes
 // and the formatter words them, so the phrases live in one package.
 func reasonOf(c analysis.UnknownCause) Reason {

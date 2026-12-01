@@ -99,10 +99,10 @@ type formatter struct {
 func (f *formatter) format(src string, base lex.Pos, list *htt.ListNode, dir *directives) (string, []keptSpan, error) {
 	whole, bodies := ignoredSelfCloses(list, f.whitespace.Context)
 	if whole {
-		return f.writtenWhole(src, base, list, dir, ReasonSelfClose)
+		return f.writtenWhole(src, base, list, dir, blame{reason: ReasonSelfClose, at: noPlace})
 	}
 	if hasUnparsedMarkup(list.Nodes) {
-		return f.writtenWhole(src, base, list, dir, ReasonUnparsedMarkup)
+		return f.writtenWhole(src, base, list, dir, blame{reason: ReasonUnparsedMarkup, at: noPlace})
 	}
 	trees := []*htt.Tree{{Root: list}}
 	styles, unknown := analysis.ComputeWhitespaceCauses(trees, f.whitespace)
@@ -120,11 +120,11 @@ func (f *formatter) format(src string, base lex.Pos, list *htt.ListNode, dir *di
 	callSiteModes(sites, styles, floor, why)
 	moved := analysis.WhiteSpaceMovedMatcher(trees, f.whitespace)
 	if b, asIs := unsureMisnested(list, styles, moved, why); asIs {
-		return f.writtenWhole(src, base, list, dir, b.reason)
+		return f.writtenWhole(src, base, list, dir, b)
 	}
 	unsureReopened(list, styles, moved, why)
 	if b, asIs := unsureParsedElsewhere(list, styles, f.whitespace.Context, moved, why); asIs {
-		return f.writtenWhole(src, base, list, dir, b.reason)
+		return f.writtenWhole(src, base, list, dir, b)
 	}
 	// The elements made unsure may hold call sites.
 	modes := callSiteModes(sites, styles, floor, why)
@@ -147,10 +147,15 @@ func (f *formatter) actionsOnly(src string, base lex.Pos, list *htt.ListNode, di
 }
 
 // writtenWhole is actionsOnly for a source left as written whole for why:
-// it returns the one span of all of src, when src has a line to reindent.
-func (f *formatter) writtenWhole(src string, base lex.Pos, list *htt.ListNode, dir *directives, why Reason) (string, []keptSpan, error) {
+// it returns the one span of all of src, when src has a line to reindent,
+// with where the markup that caused it is when why knows.
+func (f *formatter) writtenWhole(src string, base lex.Pos, list *htt.ListNode, dir *directives, why blame) (string, []keptSpan, error) {
 	out, spans, err := f.actionsOnly(src, base, list, dir)
-	return out, append(spans, keptWhole(src, why)...), err
+	whole := keptWhole(src, why.reason)
+	if len(whole) > 0 && why.at != noPlace {
+		whole[0].at = int(why.at - base)
+	}
+	return out, append(spans, whole...), err
 }
 
 // nameRule is what the emitter renames names by: KeepNames, and the

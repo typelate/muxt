@@ -178,7 +178,19 @@ func TestSourceRegions(t *testing.T) {
 			name: "start tag that closes a paragraph where a rule may match differently",
 			src:  "<section>\n<p>\n<div>\n  a\n</div>\n</p>\n</section>\n",
 			opts: withCSS("section > div{white-space:pre}"),
-			want: []format.Region{{Line: 1, Col: 1, Reason: format.ReasonMisnested}},
+			want: []format.Region{{Line: 1, Col: 1, Reason: format.ReasonMisnested, Cause: format.Position{Line: 3, Col: 1}}},
+		},
+		{
+			name: "end tag the parser could not read",
+			src:  "<section>\n<p>\n<span>\n</i>\nx\n</span>\n</p>\n</section>\n",
+			opts: withCSS("p{white-space:pre-line}"),
+			want: []format.Region{{Line: 1, Col: 1, Reason: format.ReasonMisnested, Cause: format.Position{Line: 4, Col: 1}}},
+		},
+		{
+			name: "start tag the parser could not read, in an ancestor the browser may move",
+			src:  "<section>\n<p>\n<span>\n<i/x>\nx\n</span>\n</p>\n</section>\n",
+			opts: withCSS("p{white-space:pre-line}"),
+			want: []format.Region{{Line: 1, Col: 1, Reason: format.ReasonUnreadTag, Cause: format.Position{Line: 4, Col: 1}}},
 		},
 		{
 			name: "foster-parented table content",
@@ -190,7 +202,7 @@ func TestSourceRegions(t *testing.T) {
 			name: "reopened formatting element",
 			src:  "<div>\n<p>\n<b>x\n</p>\n<p>\n  y\n</p>\n</div>\n",
 			opts: withCSS("div > b{white-space:pre}"),
-			want: []format.Region{{Line: 1, Col: 1, Reason: format.ReasonMisnested}},
+			want: []format.Region{{Line: 1, Col: 1, Reason: format.ReasonMisnested, Cause: format.Position{Line: 3, Col: 1}}},
 		},
 		{
 			name: "unread start tag keeps its parent",
@@ -205,7 +217,12 @@ func TestSourceRegions(t *testing.T) {
 		{
 			name: "file whose paragraph a pre start tag closes",
 			src:  "<p>\n<pre>\n</p>\na\n",
-			want: []format.Region{{Line: 1, Col: 1, Reason: format.ReasonMisnested}},
+			want: []format.Region{{Line: 1, Col: 1, Reason: format.ReasonMisnested, Cause: format.Position{Line: 2, Col: 1}}},
+		},
+		{
+			name: "paragraph in an element that a pre start tag closes",
+			src:  "<div>\n<p>\n<pre>\n</p>\na\n</div>\n",
+			want: []format.Region{{Line: 1, Col: 1, Reason: format.ReasonMisnested, Cause: format.Position{Line: 3, Col: 1}}},
 		},
 		{
 			name: "file with a pre start tag the parser could not read",
