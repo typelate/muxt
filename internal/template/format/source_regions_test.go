@@ -67,6 +67,11 @@ func TestSourceRegions(t *testing.T) {
 			src:  "<math>\n<mi>\nx\n</mi>\n</math>\n",
 			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonMathMLToken}},
 		},
+		{
+			name: "white-space preserved by the style attribute",
+			src:  "<div>\n<p style=\"white-space: pre\">\nx\n</p>\n</div>\n",
+			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonPreservedByCSS}},
+		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			_, got, err := format.SourceRegions("a.gohtml", tt.src)
