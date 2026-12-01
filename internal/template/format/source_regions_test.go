@@ -214,6 +214,16 @@ func TestSourceRegions(t *testing.T) {
 			want: []format.Region{{Line: 1, Col: 1, Reason: format.ReasonSelfClose}},
 		},
 		{
+			name: "file with a processing instruction the parser reads as text",
+			src:  "<div>\n<?x>\n</div>\n",
+			want: []format.Region{{Line: 1, Col: 1, Reason: format.ReasonUnparsedMarkup}},
+		},
+		{
+			name: "file with a raw text start tag the parser reads as text",
+			src:  "<div>\n<textarea </textarea>\n</div>\n",
+			want: []format.Region{{Line: 1, Col: 1, Reason: format.ReasonUnparsedMarkup}},
+		},
+		{
 			name: "define called where white-space is collapsed",
 			src:  "<div>{{template \"a\"}}</div>\n{{define \"a\"}}\n<p>\nx\n</p>\n{{end}}\n",
 		},

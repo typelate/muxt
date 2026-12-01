@@ -102,7 +102,7 @@ func (f *formatter) format(src string, base lex.Pos, list *htt.ListNode, dir *di
 		return f.writtenWhole(src, base, list, dir, ReasonSelfClose)
 	}
 	if hasUnparsedMarkup(list.Nodes) {
-		return f.actionsOnly(src, base, list, dir)
+		return f.writtenWhole(src, base, list, dir, ReasonUnparsedMarkup)
 	}
 	trees := []*htt.Tree{{Root: list}}
 	styles, unknown := analysis.ComputeWhitespaceCauses(trees, f.whitespace)
