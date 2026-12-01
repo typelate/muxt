@@ -64,6 +64,16 @@ func TestFormatSaysWhy(t *testing.T) {
 		assert.Equal(t, "layout.gohtml:1:1: stylesheet \"/static/gone.css\" could not be read; elements with a class or id are left as written\n", stderr, "muxt fmt -l %s", strings.Join(names, " "))
 	})
 
+	t.Run("standard input says nothing", func(t *testing.T) {
+		wd := staticAssetsModule(t)
+		for _, href := range []string{"/static/gone.css", "https://cdn.example.com/x.css"} {
+			input := "<link rel=\"stylesheet\" href=\"" + href + "\">\n<div class=\"code\">\n<p>a</p>\n</div>\n"
+			_, stderr, err := runFormat(t, wd, input)
+			require.NoError(t, err, "muxt fmt < %q", input)
+			assert.Empty(t, stderr, "muxt fmt < %q", input)
+		}
+	})
+
 	t.Run("a warning leaves the exit status of -l", func(t *testing.T) {
 		wd := staticAssetsModule(t)
 		const link = "<link rel=\"stylesheet\" href=\"https://cdn.example.com/x.css\">\n"
