@@ -1,0 +1,42 @@
+# A file in a directory whose Go package embeds other files is not part
+# of that package: its author CSS is unknown, an element with a class is
+# left as written, and fmt notes it. A file the package embeds is
+# formatted.
+
+muxt fmt -w extra.gohtml
+cmp extra.gohtml extra.orig
+cmp stderr want-err.txt
+
+muxt fmt -w layout.gohtml
+cmp layout.gohtml want-layout.gohtml
+! stderr .
+
+-- go.mod --
+module example.com
+
+go 1.24
+-- templates.go --
+package server
+
+import "embed"
+
+//go:embed layout.gohtml
+var templatesFS embed.FS
+-- layout.gohtml --
+<ul class="menu">
+<li>one</li>
+</ul>
+-- want-layout.gohtml --
+<ul class="menu">
+	<li>one</li>
+</ul>
+-- extra.gohtml --
+<ul class="menu">
+<li>one</li>
+</ul>
+-- extra.orig --
+<ul class="menu">
+<li>one</li>
+</ul>
+-- want-err.txt --
+warning: extra.gohtml: no Go package embeds this file; elements with a class or id are left as written
