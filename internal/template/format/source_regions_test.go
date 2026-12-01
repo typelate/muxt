@@ -330,6 +330,40 @@ func TestSourceRegions(t *testing.T) {
 			src:  "{{/* muxt:fmt off */}}<p>x</p>\n",
 		},
 		{
+			name: "muxt:fmt off region over several lines",
+			src:  "<div>\n{{/* muxt:fmt off */}}\n<p>  a  </p>\n   <p>b</p>\n{{/* muxt:fmt on */}}\n<p>c</p>\n</div>\n",
+			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonDirective, Verb: "off"}},
+		},
+		{
+			name: "muxt:fmt preserve region over several lines",
+			src:  "<div>\n{{/* muxt:fmt preserve */}}\n<p>  a  </p>\n   <p>b</p>\n</div>\n<p>c</p>\n",
+			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonDirective, Verb: "preserve"}},
+		},
+		{
+			name: "muxt:fmt off region on one line",
+			src:  "<div>\n<p>a</p>{{/* muxt:fmt off */}}<p>  b  </p>{{/* muxt:fmt on */}}\n</div>\n",
+		},
+		{
+			name: "raw string that spans lines",
+			src:  "<div>\n<p>{{printf `x\ny`}}</p>\n</div>\n",
+			want: []format.Region{{Line: 2, Col: 4, Reason: format.ReasonRawString}},
+		},
+		{
+			name: "raw string on one line",
+			src:  "<div>\n<p>{{printf `xy`}}</p>\n</div>\n",
+		},
+		{
+			name: "raw string inside a muxt:fmt region is the region's",
+			src:  "<div>\n{{/* muxt:fmt off */}}\n<p>{{printf `x\ny`}}</p>\n{{/* muxt:fmt on */}}\n</div>\n",
+			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonDirective, Verb: "off"}},
+		},
+		{
+			name: "unread stylesheet and an element inside a muxt:fmt region make one region",
+			src:  "{{/* muxt:fmt off */}}\n<p>\nx\n</p>\n{{/* muxt:fmt on */}}\n<p>y</p>\n",
+			opts: []format.Option{format.Styles(analysis.WhitespaceOptions{MissingSheets: true})},
+			want: []format.Region{{Line: 1, Col: 1, Reason: format.ReasonSheetsUnread}},
+		},
+		{
 			name: "file with no HTML element",
 			src:  "Hello,\n  {{.Name}}\nbye\n",
 			want: []format.Region{{Line: 1, Col: 1, Reason: format.ReasonNoElement}},

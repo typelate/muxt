@@ -481,6 +481,9 @@ func (e *emitter) scanToken(start, wantEnd lex.Pos, keyword string, named bool, 
 		named:     named,
 		asWritten: s.literalBreak || e.inVerbatim(at),
 	}
+	if s.literalBreak && !e.inVerbatim(at) {
+		e.regions = append(e.regions, keptSpan{start: at, end: s.end, reason: ReasonRawString})
+	}
 	if named {
 		literal, ok := nameLiteral(s.inner)
 		if !ok {

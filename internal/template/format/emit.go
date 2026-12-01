@@ -93,6 +93,10 @@ func newEmitter(src string, base lex.Pos, root *htt.ListNode, left, right string
 	if dir != nil {
 		for _, s := range dir.spans() {
 			e.verbatim = append(e.verbatim, [2]int{s.from - int(base), s.end - int(base)})
+			// A directive on one line leaves no line a change could move.
+			if strings.Contains(src[s.start-int(base):s.end-int(base)], "\n") {
+				e.regions = append(e.regions, keptSpan{start: s.start - int(base), end: s.end - int(base), reason: ReasonDirective, verb: s.verb})
+			}
 		}
 	}
 	e.collectActions(root, left, right)
