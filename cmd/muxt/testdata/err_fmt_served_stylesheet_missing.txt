@@ -1,0 +1,73 @@
+# A stylesheet the static assets route serves whose file is not there is
+# an error: muxt was told where the file is, and it is absent. muxt fmt
+# says so, leaves every element of its package as written, still formats
+# the other packages, and exits 1.
+
+muxt generate --input-static-assets-directory=assets --output-static-assets-path=/static --use-receiver-type=Server
+! muxt fmt -l .
+cmp stdout want-list.txt
+cmp stderr want-err.txt
+
+! muxt fmt -w .
+! stdout .
+cmp stderr want-err.txt
+cmp page.gohtml want-page.gohtml
+cmp sub/page.gohtml sub/want-page.gohtml
+
+-- go.mod --
+module example.com
+
+go 1.24
+-- templates.go --
+package server
+
+import (
+	"embed"
+	"html/template"
+)
+
+//go:embed *.gohtml
+var templatesFS embed.FS
+
+var templates = template.Must(template.ParseFS(templatesFS, "*.gohtml"))
+
+type Server struct{}
+
+func (Server) Index() string { return "" }
+-- assets/style.css --
+.code{white-space:pre}
+-- page.gohtml --
+{{define "GET / Index()"}}<link rel="stylesheet" href="/static/gone.css">
+<section>
+<div class="code">
+  keep   me
+</div>
+<p>x</p>
+</section>{{end}}
+-- want-page.gohtml --
+{{define "GET / Index()"}}<link rel="stylesheet" href="/static/gone.css">
+<section>
+<div class="code">
+  keep   me
+</div>
+<p>x</p>
+</section>{{end}}
+-- sub/sub.go --
+package sub
+
+import "embed"
+
+//go:embed *.gohtml
+var templatesFS embed.FS
+-- sub/page.gohtml --
+<ul>
+<li>one</li>
+</ul>
+-- sub/want-page.gohtml --
+<ul>
+	<li>one</li>
+</ul>
+-- want-list.txt --
+sub/page.gohtml
+-- want-err.txt --
+page.gohtml:1:27: stylesheet "/static/gone.css" could not be read; elements are left as written
