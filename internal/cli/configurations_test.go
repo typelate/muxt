@@ -727,6 +727,16 @@ func TestCommandLineConfigurations(t *testing.T) {
 			want: formatConfiguration{Paths: []string{"x.gohtml"}, Write: true, List: true, Diff: true},
 		},
 		{
+			name: "fmt saying which regions are left as written",
+			args: "fmt -v x.gohtml",
+			want: formatConfiguration{Paths: []string{"x.gohtml"}, Verbose: true},
+		},
+		{
+			name: "fmt saying it with the long flag",
+			args: "fmt --verbose x.gohtml",
+			want: formatConfiguration{Paths: []string{"x.gohtml"}, Verbose: true},
+		},
+		{
 			// The package directory is the working directory; see
 			// TestChangeDirectory.
 			name: "test with nothing after --",

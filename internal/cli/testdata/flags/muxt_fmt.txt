@@ -15,6 +15,13 @@ flags:
   hidden: false
   deprecated: ""
   usage: "list files whose formatting differs"
+--verbose
+  shorthand: "v"
+  type: bool
+  default: "false"
+  hidden: false
+  deprecated: ""
+  usage: "say on standard error which regions are left as written, and why"
 --write
   shorthand: "w"
   type: bool
@@ -33,10 +40,11 @@ Usage:
   muxt fmt [flags] [path ...]
 
 Flags:
-  -d, --diff    print a unified diff instead of the formatted source
-  -h, --help    help for fmt
-  -l, --list    list files whose formatting differs
-  -w, --write   write the result to the source file instead of standard output
+  -d, --diff      print a unified diff instead of the formatted source
+  -h, --help      help for fmt
+  -l, --list      list files whose formatting differs
+  -v, --verbose   say on standard error which regions are left as written, and why
+  -w, --write     write the result to the source file instead of standard output
 
 Global Flags:
   -C, --change-directory string   change the working directory

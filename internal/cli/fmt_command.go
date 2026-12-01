@@ -13,6 +13,8 @@ type formatConfiguration struct {
 	Write bool     // -w, --write
 	List  bool     // -l, --list
 	Diff  bool     // -d, --diff
+
+	Verbose bool // -v, --verbose: say which regions are left as written
 }
 
 func formatCommand(workingDirectory *string, run func(*cobra.Command, string, formatConfiguration) error) *cobra.Command {
@@ -39,6 +41,7 @@ standard input; directories are walked for *.gohtml files.`,
 	cmd.Flags().BoolVarP(&config.Write, "write", "w", false, "write the result to the source file instead of standard output")
 	cmd.Flags().BoolVarP(&config.List, "list", "l", false, "list files whose formatting differs")
 	cmd.Flags().BoolVarP(&config.Diff, "diff", "d", false, "print a unified diff instead of the formatted source")
+	cmd.Flags().BoolVarP(&config.Verbose, "verbose", "v", false, "say on standard error which regions are left as written, and why")
 
 	return cmd
 }
