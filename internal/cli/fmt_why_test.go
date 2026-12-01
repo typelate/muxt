@@ -44,6 +44,14 @@ func TestFormatSaysWhy(t *testing.T) {
 		assert.Equal(t, "warning: page.gohtml:1:1: stylesheet \"https://cdn.example.com/x.css\" could not be read; elements with a class or id are left as written\n", stderr, "muxt fmt -l page.gohtml")
 	})
 
+	t.Run("a sheet no static assets route serves is a warning", func(t *testing.T) {
+		wd := staticAssetsModule(t)
+		writeTestFile(t, wd, "page.gohtml", "<link rel=\"stylesheet\" href=\"/styles.css\">\n{{.X}}\n")
+		_, stderr, err := runFormat(t, wd, "", "-l", "page.gohtml")
+		require.NoError(t, err, "muxt fmt -l page.gohtml")
+		assert.Equal(t, "warning: page.gohtml:1:1: stylesheet \"/styles.css\" could not be read; elements with a class or id are left as written\n", stderr, "muxt fmt -l page.gohtml")
+	})
+
 	t.Run("a warning leaves the exit status of -l", func(t *testing.T) {
 		wd := staticAssetsModule(t)
 		const link = "<link rel=\"stylesheet\" href=\"https://cdn.example.com/x.css\">\n"
