@@ -198,7 +198,7 @@ func (c *classifier) build(key htt.Node, children []htt.Node, owner htt.Node, is
 			svg := inSVG && tag != "foreignobject" || tag == "svg"
 			if c.isOpaque(n, svg) {
 				c.out.opaque = append(c.out.opaque, n)
-				c.out.why[n] = blame{reason: c.opaqueReason(n, svg), at: noPlace}
+				c.out.why[n] = c.opaqueReason(n, svg)
 				if ws, ok := c.styles[n]; !opaqueByNature(n, svg) && (!ok || ws.WhiteSpace == analysis.WhiteSpaceUnknown) {
 					c.out.unsure[n] = true
 				}
@@ -261,18 +261,19 @@ func opaqueByNature(el *htt.HTMLElementNode, svg bool) bool {
 
 // opaqueReason is why el, which isOpaque, is written as it is: what it is
 // (natureReason), else the reason its white-space is unknown or preserved
-// by CSS. svg reports that el is SVG content.
-func (c *classifier) opaqueReason(el *htt.HTMLElementNode, svg bool) Reason {
+// by CSS, with where the markup that made it unknown is when a decision
+// site knew. svg reports that el is SVG content.
+func (c *classifier) opaqueReason(el *htt.HTMLElementNode, svg bool) blame {
 	if r := natureReason(el, svg); r != ReasonNone {
-		return r
+		return blame{reason: r, at: noPlace}
 	}
 	if b, ok := c.causes[el]; ok {
-		return b.reason
+		return b
 	}
 	if ws, ok := c.styles[el]; ok && ws.WhiteSpace == analysis.WhiteSpacePreserve {
-		return ReasonPreservedByCSS
+		return blame{reason: ReasonPreservedByCSS, at: noPlace}
 	}
-	return ReasonNone
+	return blame{reason: ReasonNone, at: noPlace}
 }
 
 // natureReason is why el is written as it is whatever the CSS says: the
