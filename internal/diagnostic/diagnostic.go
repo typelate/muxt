@@ -1,6 +1,6 @@
-// Package diagnostic holds what one problem muxt reports to a person is: where
-// it is, what is wrong and what to do about it. It imports nothing of muxt, so
-// every package that reports a problem can build one.
+// Package diagnostic holds what one line muxt reports to a person is: where it
+// is, what is wrong (or, for a Note, what was done) and what to do about it.
+// It imports nothing of muxt, so every package that reports one can build it.
 package diagnostic
 
 import (
@@ -17,9 +17,12 @@ const (
 	// Warning is a problem that does not stop the command. String writes it
 	// as it writes an Error; the command's writer adds "warning: ".
 	Warning
+	// Note explains what the command did; it is no problem. String writes it
+	// as it writes an Error, and a command prints it with no prefix.
+	Note
 )
 
-// Diagnostic is one problem.
+// Diagnostic is one problem, or one Note.
 type Diagnostic struct {
 	Severity Severity
 	// Code is a stable identifier of the kind of problem, such as htt's

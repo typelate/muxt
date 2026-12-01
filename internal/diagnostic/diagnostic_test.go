@@ -6,6 +6,27 @@ import (
 	"github.com/typelate/muxt/internal/diagnostic"
 )
 
+// TestSeverityNote states what a note is: a third severity that is not the
+// zero value, and that String writes as it writes an error, so a command
+// prints it with no prefix.
+func TestSeverityNote(t *testing.T) {
+	if diagnostic.Note == diagnostic.Error || diagnostic.Note == diagnostic.Warning {
+		t.Errorf("diagnostic.Note = %d, want a value apart from Error (%d) and Warning (%d)", diagnostic.Note, diagnostic.Error, diagnostic.Warning)
+	}
+	if got := (diagnostic.Diagnostic{}).Severity; got != diagnostic.Error {
+		t.Errorf("zero Severity = %d, want Error (%d)", got, diagnostic.Error)
+	}
+	d := diagnostic.Diagnostic{
+		Severity: diagnostic.Note,
+		Place:    diagnostic.Place{File: "a.gohtml", Line: 2, Column: 3},
+		Message:  "left as written: raw text element",
+	}
+	const want = "a.gohtml:2:3: left as written: raw text element"
+	if got := d.String(); got != want {
+		t.Errorf("Diagnostic{Severity: Note}.String() = %q, want %q", got, want)
+	}
+}
+
 func TestDiagnosticString(t *testing.T) {
 	for _, tt := range []struct {
 		name string
