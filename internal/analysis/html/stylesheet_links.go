@@ -368,11 +368,17 @@ func (r *stylesheetResolver) imports(css cssText, from styleSource, base string,
 // sheetSource is where the sheet at urlPath, whose text is text, is: its
 // file under its route's Directory, or its URL path without one.
 func (r *stylesheetResolver) sheetSource(urlPath, text string) styleSource {
-	filename := urlPath
-	if route := r.route(urlPath); route != nil && route.Directory != "" {
-		filename = filepath.Join(route.Directory, filepath.FromSlash(strings.TrimPrefix(urlPath, route.Prefix)))
+	return styleSource{filename: cmp.Or(r.file(urlPath), urlPath), text: text}
+}
+
+// file is where the file at urlPath is under its route's Directory, or
+// empty when no route serves urlPath or the route has no Directory.
+func (r *stylesheetResolver) file(urlPath string) string {
+	route := r.route(urlPath)
+	if route == nil || route.Directory == "" {
+		return ""
 	}
-	return styleSource{filename: filename, text: text}
+	return filepath.Join(route.Directory, filepath.FromSlash(strings.TrimPrefix(urlPath, route.Prefix)))
 }
 
 // importReference is the sheet an @import rule in css names, as written in
