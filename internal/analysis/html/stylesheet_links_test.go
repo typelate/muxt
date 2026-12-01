@@ -215,7 +215,40 @@ func TestResolveStylesheetsUnread(t *testing.T) {
 		{
 			name:   "a dynamic import in a style element",
 			source: `<style>@import "{{.CSS}}";</style>`,
-			want:   []UnreadSheet{{Reference: `@import "{{...}}";`, Place: at(1, 8)}},
+			want:   []UnreadSheet{{Reference: `{{.CSS}}`, Place: at(1, 8)}},
+		},
+		{
+			name:   "two dynamic imports",
+			source: "<style>@import \"{{.A}}\";</style>\n<style>@import \"{{.B}}\";</style>",
+			want: []UnreadSheet{
+				{Reference: `{{.A}}`, Place: at(1, 8)},
+				{Reference: `{{.B}}`, Place: at(2, 8)},
+			},
+		},
+		{
+			name:   "a dynamic import with a static part",
+			source: `<style>@import url("/static/{{printf "%s" .Name}}.css") print;</style>`,
+			want:   []UnreadSheet{{Reference: `/static/{{printf "%s" .Name}}.css`, Place: at(1, 8)}},
+		},
+		{
+			name:   "a dynamic import in a define",
+			source: "<p></p>\n{{define \"head\"}}<style>@import \"{{.A}}\";</style>{{end}}",
+			want:   []UnreadSheet{{Reference: `{{.A}}`, Place: at(2, 25)}},
+		},
+		{
+			name:   "an import that names no sheet",
+			source: `<style>@import "";</style>`,
+			want:   []UnreadSheet{{Reference: `@import "";`, Place: at(1, 8)}},
+		},
+		{
+			name:   "an unquoted dynamic import",
+			source: `<style>@import {{.CSS}};</style>`,
+			want:   []UnreadSheet{{Reference: `{{.CSS}}`, Place: at(1, 8)}},
+		},
+		{
+			name:   "an import whose media query is dynamic",
+			source: `<style>@import "/static/x.css" {{.Media}};</style>`,
+			want:   []UnreadSheet{{Reference: `/static/x.css`, Place: at(1, 8)}},
 		},
 		{
 			name:   "a missing import in a sheet is placed in the sheet",

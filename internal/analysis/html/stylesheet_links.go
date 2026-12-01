@@ -352,15 +352,13 @@ func (r *stylesheetResolver) imports(css cssText, from styleSource, base string,
 			continue
 		}
 		var at diagnostic.Place
-		var written string
 		if rule.Loc != nil {
 			p := from.position(css.pos(rule.Loc.Start.Offset))
 			at = diagnostic.Place{File: p.Filename, Line: p.Line, Column: p.Column}
-			written = css.written(rule.Loc.Start.Offset, rule.Loc.End.Offset)
 		}
 		target, condition := atImport(rule)
 		if target == "" || (rule.Loc != nil && css.dynamic(rule.Loc.Start.Offset, rule.Loc.End.Offset)) {
-			r.unreadSheet(UnreadSheet{Reference: cmp.Or(written, "@import"), Place: at})
+			r.unreadSheet(UnreadSheet{Reference: importReference(css, from, rule), Place: at})
 			continue
 		}
 		r.load(target, base, conditional || isCondition(condition), at)
@@ -377,21 +375,64 @@ func (r *stylesheetResolver) sheetSource(urlPath, text string) styleSource {
 	return styleSource{filename: filename, text: text}
 }
 
-// written is the text of c from start to end, on one line, with each
-// template action shown as {{...}}.
-func (c cssText) written(start, end int) string {
-	var sb strings.Builder
-	pos := start
-	for _, g := range c.gaps {
-		if g.end <= pos || g.start >= end {
-			continue
-		}
-		sb.WriteString(c.text[pos:max(g.start, pos)])
-		sb.WriteString("{{...}}")
-		pos = min(g.end, end)
+// importReference is the sheet an @import rule in css names, as written in
+// from: its URL's text with each template action as written, so that two
+// imports of different actions name different sheets. The blanked css finds
+// where the URL ends, since an action's text may hold a quote or a ")".
+// When the rule names no URL, it is the rule as written.
+func importReference(css cssText, from styleSource, rule *csstree.Atrule) string {
+	if rule.Loc == nil {
+		return "@import"
 	}
-	sb.WriteString(c.text[pos:end])
-	return strings.Join(strings.Fields(sb.String()), " ")
+	start, end := rule.Loc.Start.Offset, rule.Loc.End.Offset
+	written := func(start, end int) string {
+		return strings.Join(strings.Fields(from.slice(css.pos(start), css.pos(end))), " ")
+	}
+	urlStart, urlEnd := importURLSpan(css.text, min(start+len("@import"), end), end)
+	return cmp.Or(written(urlStart, urlEnd), written(start, end), "@import")
+}
+
+// importURLSpan returns where the URL is in text[start:end], the prelude of
+// an @import rule and its ";": inside the quotes of a string or url(), or
+// the whole prelude when it begins with neither.
+func importURLSpan(text string, start, end int) (urlStart, urlEnd int) {
+	start, end = trimCSSSpace(text, start, end)
+	prelude := text[start:end]
+	switch {
+	case prelude == "":
+		return start, end
+	case prelude[0] == '"' || prelude[0] == '\'':
+		if i := strings.IndexByte(prelude[1:], prelude[0]); i >= 0 {
+			return start + 1, start + 1 + i
+		}
+		return start + 1, end
+	case len(prelude) >= len("url(") && strings.EqualFold(prelude[:len("url(")], "url("):
+		inner := len(prelude)
+		if i := strings.IndexByte(prelude, ')'); i >= 0 {
+			inner = i
+		}
+		urlStart, urlEnd = trimCSSSpace(text, start+len("url("), start+inner)
+		if quoted := text[urlStart:urlEnd]; len(quoted) >= 2 && (quoted[0] == '"' || quoted[0] == '\'') && quoted[len(quoted)-1] == quoted[0] {
+			return urlStart + 1, urlEnd - 1
+		}
+		return urlStart, urlEnd
+	}
+	if prelude[len(prelude)-1] == ';' {
+		return trimCSSSpace(text, start, end-1)
+	}
+	return start, end
+}
+
+// trimCSSSpace returns start and end moved past the white space at either
+// end of text[start:end].
+func trimCSSSpace(text string, start, end int) (int, int) {
+	for start < end && isASCIIWhitespace(rune(text[start])) {
+		start++
+	}
+	for end > start && isASCIIWhitespace(rune(text[end-1])) {
+		end--
+	}
+	return start, end
 }
 
 // atImportTarget returns the URL an @import rule names, or "".

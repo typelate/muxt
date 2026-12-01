@@ -76,6 +76,14 @@ func (s styleSource) position(pos lex.Pos) token.Position {
 	return token.Position{Filename: s.filename, Offset: int(pos), Line: line, Column: column}
 }
 
+// slice is the source text from start to end, template actions as written.
+func (s styleSource) slice(start, end lex.Pos) string {
+	if s.tree != nil {
+		return s.tree.Source()[start:end]
+	}
+	return s.text[start:end]
+}
+
 func templateSource(t *htt.Tree) styleSource {
 	return styleSource{tree: t, filename: cmp.Or(t.Filepath, t.PositionAt(0).ParseName)}
 }
