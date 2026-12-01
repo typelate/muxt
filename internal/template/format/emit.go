@@ -352,9 +352,18 @@ func (e *emitter) item(n htt.Node, depth, after int, open []openOptional, frozen
 	case *htt.RangeNode:
 		e.branch(&n.BranchNode, depth, frozen)
 	case *htt.DefineNode:
-		if n.Body != nil && e.asWrittenDefine[n] == ReasonNone {
-			e.list(n.Body, n.Body.Nodes, 0, 0, nil, false, false)
+		if n.Body == nil {
+			return
 		}
+		if why := e.asWrittenDefine[n]; why != ReasonNone {
+			// Only a define with a line to reindent is a region: leftWhole
+			// is the same test.
+			if e.spansLines(n.Start(), n.End()) {
+				e.keep(n.Start(), n.End(), why, AlsoNone)
+			}
+			return
+		}
+		e.list(n.Body, n.Body.Nodes, 0, 0, nil, false, false)
 	case *htt.BlockNode:
 		if n.Body != nil {
 			e.list(n.Body, n.Body.Nodes, depth, depth, nil, frozen, false)

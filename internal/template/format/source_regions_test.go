@@ -141,6 +141,49 @@ func TestSourceRegions(t *testing.T) {
 			opts: unknownStyle,
 			want: []format.Region{{Line: 1, Col: 10, Reason: format.ReasonStyleMayChange}},
 		},
+		{
+			name: "define body holding an ignored self-closing tag",
+			src:  "<p>\nhi\n</p>\n{{define \"a\"}}\n<div/>\n<p>\nx\n</p>\n{{end}}\n",
+			want: []format.Region{{Line: 4, Col: 1, Reason: format.ReasonSelfClose}},
+		},
+		{
+			name: "define body on one line holding an ignored self-closing tag",
+			src:  "{{define \"a\"}}<div/>{{end}}\n",
+		},
+		{
+			name: "define called from raw text",
+			src:  "<script>{{template \"a\"}}</script>\n{{define \"a\"}}\n<p>\nx\n</p>\n{{end}}\n",
+			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonCalledFromRawText}},
+		},
+		{
+			name: "define called from an attribute",
+			src:  "<a href=\"{{template \"a\"}}\">x</a>\n{{define \"a\"}}\n<p>\nx\n</p>\n{{end}}\n",
+			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonCalledFromRawText}},
+		},
+		{
+			name: "element of a define called inside pre",
+			src:  "<pre>{{template \"a\"}}</pre>\n{{define \"a\"}}\n<p>\nx\n</p>\n{{end}}\n",
+			want: []format.Region{{Line: 3, Col: 1, Reason: format.ReasonCalledWhereKept}},
+		},
+		{
+			name: "element of a define called inside a custom element",
+			src:  "<my-el>{{template \"a\"}}</my-el>\n{{define \"a\"}}\n<p>\nx\n</p>\n{{end}}\n",
+			want: []format.Region{{Line: 3, Col: 1, Reason: format.ReasonCalledWhereKept}},
+		},
+		{
+			name: "element of a define called where CSS preserves white-space",
+			src:  "<div style=\"white-space: pre\">{{template \"a\"}}</div>\n{{define \"a\"}}\n<p>\nx\n</p>\n{{end}}\n",
+			want: []format.Region{{Line: 3, Col: 1, Reason: format.ReasonCalledWhereKept}},
+		},
+		{
+			name: "element at the top of a define called inside pre",
+			src:  "<pre>{{template \"a\"}}</pre>\n{{define \"a\"}}<div>\n<p>\nx\n</p>\n</div>{{end}}\n",
+			want: []format.Region{{Line: 2, Col: 15, Reason: format.ReasonCalledWhereKept}},
+		},
+		{
+			name: "define called where white-space is collapsed",
+			src:  "<div>{{template \"a\"}}</div>\n{{define \"a\"}}\n<p>\nx\n</p>\n{{end}}\n",
+		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			_, got, err := format.SourceRegions("a.gohtml", tt.src, tt.opts...)
