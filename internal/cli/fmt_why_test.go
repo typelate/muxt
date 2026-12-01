@@ -85,14 +85,39 @@ func TestFormatSaysWhy(t *testing.T) {
 		wd := staticAssetsModule(t)
 		writeTestFile(t, wd, "page.gohtml", "<link rel=\"stylesheet\" href=\"/static/gone.css\">\n<div class=\"code\">\n<p>a</p>\n</div>\n")
 		_, stderr, _ := runFormat(t, wd, "", "-l", "page.gohtml")
-		assert.Equal(t, "page.gohtml:1:1: stylesheet \"/static/gone.css\" could not be read; elements with a class or id are left as written\n", stderr, "muxt fmt -l page.gohtml")
+		assert.Equal(t, "page.gohtml:1:1: stylesheet \"/static/gone.css\" could not be read; elements are left as written\n", stderr, "muxt fmt -l page.gohtml")
+	})
+
+	// A sheet nobody read may style any element, so the line does not
+	// name the ones with a class or id.
+	t.Run("a sheet that could not be read leaves an element with no class as written", func(t *testing.T) {
+		wd := staticAssetsModule(t)
+		const element = "<div>\n      <p>a</p>\n</div>\n"
+		for _, tt := range []struct{ href, want string }{
+			{href: "/static/app.css", want: "<div>\n\t<p>a</p>\n</div>\n"},
+			{href: "/static/gone.css", want: element},
+		} {
+			link := "<link rel=\"stylesheet\" href=\"" + tt.href + "\">\n"
+			writeTestFile(t, wd, "page.gohtml", link+element)
+			stdout, _, _ := runFormat(t, wd, "", "page.gohtml")
+			assert.Equal(t, link+tt.want, stdout, "muxt fmt page.gohtml, linking %s", tt.href)
+		}
+	})
+
+	t.Run("an import that is not there is placed in its sheet", func(t *testing.T) {
+		wd := staticAssetsModule(t)
+		writeTestFile(t, wd, filepath.Join("assets", "main.css"), ".a{color:red}\n@import \"gone.css\";\n")
+		writeTestFile(t, wd, "page.gohtml", "<link rel=\"stylesheet\" href=\"/static/main.css\">\n{{.X}}\n")
+		_, stderr, err := runFormat(t, wd, "", "-l", "page.gohtml")
+		require.Error(t, err, "muxt fmt -l page.gohtml")
+		assert.Equal(t, "assets/main.css:2:1: stylesheet \"/static/gone.css\" could not be read; elements are left as written\n", stderr, "muxt fmt -l page.gohtml")
 	})
 
 	t.Run("a sheet on another site is a warning", func(t *testing.T) {
 		wd := staticAssetsModule(t)
 		writeTestFile(t, wd, "page.gohtml", "<link rel=\"stylesheet\" href=\"https://cdn.example.com/x.css\">\n<div class=\"code\">\n<p>a</p>\n</div>\n")
 		_, stderr, _ := runFormat(t, wd, "", "-l", "page.gohtml")
-		assert.Equal(t, "warning: page.gohtml:1:1: stylesheet \"https://cdn.example.com/x.css\" could not be read; elements with a class or id are left as written\n", stderr, "muxt fmt -l page.gohtml")
+		assert.Equal(t, "warning: page.gohtml:1:1: stylesheet \"https://cdn.example.com/x.css\" could not be read; elements are left as written\n", stderr, "muxt fmt -l page.gohtml")
 	})
 
 	t.Run("a sheet no static assets route serves is a warning", func(t *testing.T) {
@@ -100,7 +125,7 @@ func TestFormatSaysWhy(t *testing.T) {
 		writeTestFile(t, wd, "page.gohtml", "<link rel=\"stylesheet\" href=\"/styles.css\">\n{{.X}}\n")
 		_, stderr, err := runFormat(t, wd, "", "-l", "page.gohtml")
 		require.NoError(t, err, "muxt fmt -l page.gohtml")
-		assert.Equal(t, "warning: page.gohtml:1:1: stylesheet \"/styles.css\" could not be read; elements with a class or id are left as written\n", stderr, "muxt fmt -l page.gohtml")
+		assert.Equal(t, "warning: page.gohtml:1:1: stylesheet \"/styles.css\" could not be read; elements are left as written\n", stderr, "muxt fmt -l page.gohtml")
 	})
 
 	t.Run("a sheet is named once per run", func(t *testing.T) {
@@ -112,7 +137,7 @@ func TestFormatSaysWhy(t *testing.T) {
 			names = append(names, name+".gohtml")
 		}
 		_, stderr, _ := runFormat(t, wd, "", append([]string{"-l"}, names...)...)
-		assert.Equal(t, "layout.gohtml:1:1: stylesheet \"/static/gone.css\" could not be read; elements with a class or id are left as written\n", stderr, "muxt fmt -l %s", strings.Join(names, " "))
+		assert.Equal(t, "layout.gohtml:1:1: stylesheet \"/static/gone.css\" could not be read; elements are left as written\n", stderr, "muxt fmt -l %s", strings.Join(names, " "))
 	})
 
 	t.Run("a warning for the same reference does not stand in for the error", func(t *testing.T) {
@@ -126,8 +151,8 @@ func TestFormatSaysWhy(t *testing.T) {
 		writeTestFile(t, root, filepath.Join("m", "layout.gohtml"), link)
 		_, stderr, err := runFormat(t, root, "", "-l", filepath.Join("outside", "x.gohtml"), filepath.Join("m", "layout.gohtml"))
 		require.Error(t, err, "muxt fmt -l outside/x.gohtml m/layout.gohtml")
-		want := "warning: outside/x.gohtml:1:1: stylesheet \"/static/gone.css\" could not be read; elements with a class or id are left as written\n" +
-			"m/layout.gohtml:1:1: stylesheet \"/static/gone.css\" could not be read; elements with a class or id are left as written\n"
+		want := "warning: outside/x.gohtml:1:1: stylesheet \"/static/gone.css\" could not be read; elements are left as written\n" +
+			"m/layout.gohtml:1:1: stylesheet \"/static/gone.css\" could not be read; elements are left as written\n"
 		assert.Equal(t, want, stderr, "muxt fmt -l outside/x.gohtml m/layout.gohtml")
 	})
 
@@ -141,8 +166,8 @@ func TestFormatSaysWhy(t *testing.T) {
 		}
 		_, stderr, err := runFormat(t, root, "", "-l", filepath.Join("a", "layout.gohtml"), filepath.Join("b", "layout.gohtml"))
 		require.Error(t, err, "muxt fmt -l a/layout.gohtml b/layout.gohtml")
-		want := "a/layout.gohtml:1:1: stylesheet \"/static/gone.css\" could not be read; elements with a class or id are left as written\n" +
-			"b/layout.gohtml:1:1: stylesheet \"/static/gone.css\" could not be read; elements with a class or id are left as written\n"
+		want := "a/layout.gohtml:1:1: stylesheet \"/static/gone.css\" could not be read; elements are left as written\n" +
+			"b/layout.gohtml:1:1: stylesheet \"/static/gone.css\" could not be read; elements are left as written\n"
 		assert.Equal(t, want, stderr, "muxt fmt -l a/layout.gohtml b/layout.gohtml")
 	})
 
