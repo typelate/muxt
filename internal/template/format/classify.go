@@ -36,6 +36,9 @@ type classes struct {
 	// to those preserved by nature (pre, script, custom elements, SVG text)
 	// or by known CSS.
 	unsure map[htt.Node]bool
+	// why is why each child list in unsure is: the reason of the call
+	// sites that make the body's white-space unknown.
+	why map[htt.Node]blame
 }
 
 // opaqueTagNames name the elements whose content is emitted from source
@@ -79,9 +82,10 @@ func classifyModes(root *htt.ListNode, styles analysis.Whitespaces, modes map[st
 			gaps:   make(map[gapKey]gap),
 			runs:   make(map[*htt.TextNode][]gap),
 			unsure: make(map[htt.Node]bool),
+			why:    make(map[htt.Node]blame),
 		},
 	}
-	c.build(root, root.Nodes, nil, false, analysis.WhiteSpaceCollapse, false)
+	c.build(root, root.Nodes, nil, false, analysis.WhiteSpaceCollapse, ReasonNone, false)
 	for _, l := range c.order {
 		c.classifyList(l)
 	}
@@ -152,13 +156,14 @@ type classifier struct {
 
 // build records the child list of key and, below it, of every element,
 // branch, define and block. inSVG reports that the list is SVG content
-// outside a foreignObject.
-func (c *classifier) build(key htt.Node, children []htt.Node, owner htt.Node, isElse bool, mode analysis.WhiteSpace, inSVG bool) {
+// outside a foreignObject. why is why mode is unknown, when it is.
+func (c *classifier) build(key htt.Node, children []htt.Node, owner htt.Node, isElse bool, mode analysis.WhiteSpace, why Reason, inSVG bool) {
 	items, gaps := splitChildren(children)
 	l := &childList{key: key, items: items, gaps: gaps, mode: mode, owner: owner, isElse: isElse}
 	c.order = append(c.order, l)
 	if mode == analysis.WhiteSpaceUnknown {
 		c.out.unsure[key] = true
+		c.out.why[key] = blame{reason: why, at: noPlace}
 	}
 	for _, item := range items {
 		switch n := item.(type) {
@@ -173,27 +178,27 @@ func (c *classifier) build(key htt.Node, children []htt.Node, owner htt.Node, is
 				}
 				continue
 			}
-			c.build(n, n.Children, n, false, c.styles[n].WhiteSpace, svg)
+			c.build(n, n.Children, n, false, c.styles[n].WhiteSpace, ReasonNone, svg)
 		case *htt.IfNode:
-			c.buildBranch(&n.BranchNode, n, mode, inSVG)
+			c.buildBranch(&n.BranchNode, n, mode, why, inSVG)
 		case *htt.WithNode:
-			c.buildBranch(&n.BranchNode, n, mode, inSVG)
+			c.buildBranch(&n.BranchNode, n, mode, why, inSVG)
 		case *htt.RangeNode:
-			c.buildBranch(&n.BranchNode, n, mode, inSVG)
+			c.buildBranch(&n.BranchNode, n, mode, why, inSVG)
 		case *htt.DefineNode:
-			c.build(n.Body, n.Body.Nodes, n, false, c.modes[n.Name].whiteSpace(), false)
+			c.build(n.Body, n.Body.Nodes, n, false, c.modes[n.Name].whiteSpace(), c.modes[n.Name].why, false)
 		case *htt.BlockNode:
-			c.build(n.Body, n.Body.Nodes, n, false, c.modes[n.Name].whiteSpace(), false)
+			c.build(n.Body, n.Body.Nodes, n, false, c.modes[n.Name].whiteSpace(), c.modes[n.Name].why, false)
 		}
 	}
 }
 
-func (c *classifier) buildBranch(b *htt.BranchNode, owner htt.Node, mode analysis.WhiteSpace, inSVG bool) {
+func (c *classifier) buildBranch(b *htt.BranchNode, owner htt.Node, mode analysis.WhiteSpace, why Reason, inSVG bool) {
 	if b.List != nil {
-		c.build(b.List, b.List.Nodes, owner, false, mode, inSVG)
+		c.build(b.List, b.List.Nodes, owner, false, mode, why, inSVG)
 	}
 	if b.ElseList != nil {
-		c.build(b.ElseList, b.ElseList.Nodes, owner, true, mode, inSVG)
+		c.build(b.ElseList, b.ElseList.Nodes, owner, true, mode, why, inSVG)
 	}
 }
 
@@ -1724,11 +1729,18 @@ func collectDefines(nodes []htt.Node, defines map[string][]*htt.ListNode) {
 type rootMode struct {
 	ws       analysis.WhiteSpace
 	verbatim bool
+	why      Reason // why ws is not collapse; the reason of the most preserving call site
 }
 
-// or is the more preserving of m and o.
+// or is the more preserving of m and o. It keeps the reason of the one
+// that is, a verbatim mode more so than any white-space, and the first
+// reason on a tie.
 func (m rootMode) or(o rootMode) rootMode {
-	return rootMode{ws: max(m.ws, o.ws), verbatim: m.verbatim || o.verbatim}
+	why := m.why
+	if o.verbatim && !m.verbatim || o.verbatim == m.verbatim && o.ws > m.ws {
+		why = o.why
+	}
+	return rootMode{ws: max(m.ws, o.ws), verbatim: m.verbatim || o.verbatim, why: why}
 }
 
 // whiteSpace is the white-space the body's top level and elements
@@ -1756,18 +1768,20 @@ func (m rootMode) whiteSpace() analysis.WhiteSpace {
 // where it stands, so it governs the defines that override it as well as
 // its own body. Every body takes at least floor: unknown when call
 // sites may be missing (the package's templates could not all be read).
-func callSiteModes(trees []*htt.Tree, styles analysis.Whitespaces, floor analysis.WhiteSpace) map[string]rootMode {
+// An element whose white-space a mode raises is recorded in why, with the
+// mode's reason.
+func callSiteModes(trees []*htt.Tree, styles analysis.Whitespaces, floor rootMode, why causes) map[string]rootMode {
 	modes := make(map[string]rootMode)
 	for {
 		w := siteWalk{styles: styles, modes: modes, out: make(map[string]rootMode)}
-		if floor != analysis.WhiteSpaceCollapse {
+		if floor.ws != analysis.WhiteSpaceCollapse {
 			for _, t := range trees {
 				htt.Walk(t, func(_ *htt.Tree, n htt.Node) {
 					switch n := n.(type) {
 					case *htt.DefineNode:
-						w.out[n.Name] = rootMode{ws: floor}
+						w.out[n.Name] = floor
 					case *htt.BlockNode:
-						w.out[n.Name] = rootMode{ws: floor}
+						w.out[n.Name] = floor
 					}
 				})
 			}
@@ -1779,12 +1793,13 @@ func callSiteModes(trees []*htt.Tree, styles analysis.Whitespaces, floor analysi
 		}
 		for _, t := range trees {
 			if t != nil && t.Root != nil {
-				raiseBodies(t.Root.Nodes, analysis.WhiteSpaceCollapse, styles, w.out)
+				raiseBodies(t.Root.Nodes, rootMode{}, styles, w.out, why)
 			}
 		}
-		// Modes and styles only grow toward preserving, so this ends.
-		if maps.Equal(w.out, modes) {
-			return modes
+		// Modes and styles only grow toward preserving, so this ends. The
+		// reasons are not compared: they follow the modes.
+		if maps.EqualFunc(w.out, modes, func(a, b rootMode) bool { return a.ws == b.ws && a.verbatim == b.verbatim }) {
+			return w.out
 		}
 		modes = w.out
 	}
@@ -1795,6 +1810,7 @@ func callSiteModes(trees []*htt.Tree, styles analysis.Whitespaces, floor analysi
 type siteContext struct {
 	floor    analysis.WhiteSpace // the least preserving mode a call here has
 	verbatim bool                // a call here is written into an attribute, raw text or RCDATA
+	why      Reason              // why floor or verbatim is what it is
 	el       *htt.HTMLElementNode
 	svg      bool // SVG content outside a foreignObject
 }
@@ -1806,9 +1822,11 @@ type siteWalk struct {
 }
 
 func (w *siteWalk) site(name string, ctx siteContext) {
-	m := rootMode{ws: ctx.floor, verbatim: ctx.verbatim}
+	m := rootMode{ws: ctx.floor, verbatim: ctx.verbatim, why: ctx.why}
 	if ctx.el != nil {
-		m.ws = max(m.ws, whiteSpaceOf(w.styles, ctx.el))
+		if ws := whiteSpaceOf(w.styles, ctx.el); ws > m.ws {
+			m.ws, m.why = ws, ReasonCalledWhereKept
+		}
 	}
 	w.out[name] = w.out[name].or(m)
 }
@@ -1819,7 +1837,7 @@ func (w *siteWalk) body(name string, body *htt.ListNode) {
 		return
 	}
 	m := w.modes[name]
-	w.walk(body.Nodes, siteContext{floor: m.whiteSpace(), verbatim: m.verbatim})
+	w.walk(body.Nodes, siteContext{floor: m.whiteSpace(), verbatim: m.verbatim, why: m.why})
 }
 
 func (w *siteWalk) walk(nodes []htt.Node, ctx siteContext) {
@@ -1836,7 +1854,7 @@ func (w *siteWalk) walk(nodes []htt.Node, ctx siteContext) {
 			w.walk(n.Value, ctx)
 		case *htt.HTMLElementNode:
 			attrs := ctx
-			attrs.verbatim = true
+			attrs.verbatim, attrs.why = true, ReasonCalledFromRawText
 			w.walk(n.Attr, attrs)
 			tag := strings.ToLower(n.TagName)
 			inner := ctx
@@ -1844,9 +1862,9 @@ func (w *siteWalk) walk(nodes []htt.Node, ctx siteContext) {
 			inner.svg = ctx.svg && tag != "foreignobject" || tag == "svg"
 			switch {
 			case rawTextTags[tag]:
-				inner.verbatim = true
+				inner.verbatim, inner.why = true, ReasonCalledFromRawText
 			case opaqueTagNames[tag] || strings.Contains(tag, "-") || isShadowHost(n) || inner.svg && hasText(n):
-				inner.floor = analysis.WhiteSpaceUnknown
+				inner.floor, inner.why = analysis.WhiteSpaceUnknown, ReasonCalledWhereKept
 			}
 			w.walk(n.Children, inner)
 		case *htt.IfNode, *htt.WithNode, *htt.RangeNode:
@@ -1869,52 +1887,55 @@ func (w *siteWalk) walk(nodes []htt.Node, ctx siteContext) {
 }
 
 // raiseBodies raises the white-space of the elements in nodes, which
-// inherit ws, and in the define and block bodies there, which inherit
-// their root modes, to at least that.
-func raiseBodies(nodes []htt.Node, ws analysis.WhiteSpace, styles analysis.Whitespaces, modes map[string]rootMode) {
+// inherit mode, and in the define and block bodies there, which inherit
+// their root modes, to at least that. An element it raises is recorded in
+// why with mode's reason.
+func raiseBodies(nodes []htt.Node, mode rootMode, styles analysis.Whitespaces, modes map[string]rootMode, why causes) {
 	for _, n := range nodes {
 		switch n := n.(type) {
 		case *htt.ListNode:
 			if n != nil {
-				raiseBodies(n.Nodes, ws, styles, modes)
+				raiseBodies(n.Nodes, mode, styles, modes, why)
 			}
 		case *htt.HTMLDocumentFragmentNode:
-			raiseBodies(n.Children, ws, styles, modes)
+			raiseBodies(n.Children, mode, styles, modes, why)
 		case *htt.HTMLAttributeNode:
-			raiseBodies(n.Value, ws, styles, modes)
+			raiseBodies(n.Value, mode, styles, modes, why)
 		case *htt.HTMLElementNode:
-			if s, ok := styles[n]; ok && s.WhiteSpace < ws {
-				s.WhiteSpace = ws
+			if s, ok := styles[n]; ok && s.WhiteSpace < mode.whiteSpace() {
+				s.WhiteSpace = mode.whiteSpace()
 				styles[n] = s
+				why.raised(n, blame{reason: mode.why, at: noPlace})
 			}
-			raiseBodies(n.Attr, ws, styles, modes)
-			raiseBodies(n.Children, ws, styles, modes)
+			raiseBodies(n.Attr, mode, styles, modes, why)
+			raiseBodies(n.Children, mode, styles, modes, why)
 		case *htt.IfNode, *htt.WithNode, *htt.RangeNode:
 			b := branchOf(n)
 			if b.List != nil {
-				raiseBodies(b.List.Nodes, ws, styles, modes)
+				raiseBodies(b.List.Nodes, mode, styles, modes, why)
 			}
 			if b.ElseList != nil {
-				raiseBodies(b.ElseList.Nodes, ws, styles, modes)
+				raiseBodies(b.ElseList.Nodes, mode, styles, modes, why)
 			}
 		case *htt.DefineNode:
 			if n.Body != nil {
-				raiseBodies(n.Body.Nodes, modes[n.Name].whiteSpace(), styles, modes)
+				raiseBodies(n.Body.Nodes, modes[n.Name], styles, modes, why)
 			}
 		case *htt.BlockNode:
 			if n.Body != nil {
-				raiseBodies(n.Body.Nodes, modes[n.Name].whiteSpace(), styles, modes)
+				raiseBodies(n.Body.Nodes, modes[n.Name], styles, modes, why)
 			}
 		}
 	}
 }
 
 // verbatimDefines adds to bodies the defines in root whose root mode is
-// verbatim: the emitter writes them as they are.
-func verbatimDefines(root *htt.ListNode, modes map[string]rootMode, bodies map[*htt.DefineNode]bool) {
+// verbatim: the emitter writes them as they are. A define already there
+// keeps its reason.
+func verbatimDefines(root *htt.ListNode, modes map[string]rootMode, bodies map[*htt.DefineNode]Reason) {
 	htt.Walk(&htt.Tree{Root: root}, func(_ *htt.Tree, n htt.Node) {
-		if d, ok := n.(*htt.DefineNode); ok && modes[d.Name].verbatim {
-			bodies[d] = true
+		if d, ok := n.(*htt.DefineNode); ok && modes[d.Name].verbatim && bodies[d] == ReasonNone {
+			bodies[d] = ReasonCalledFromRawText
 		}
 	})
 }

@@ -63,3 +63,28 @@ func TestCausesFirstStays(t *testing.T) {
 		})
 	}
 }
+
+func TestCausesRaisedFirstStays(t *testing.T) {
+	first := blame{reason: ReasonRuleMayMatch, at: noPlace}
+	raise := blame{reason: ReasonCalledWhereKept, at: noPlace}
+	for _, tt := range []struct {
+		name   string
+		before *blame
+		want   blame
+	}{
+		{"recorded", nil, raise},
+		{"first stays", &first, first},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			el := new(htt.HTMLElementNode)
+			why := causes{}
+			if tt.before != nil {
+				why[el] = *tt.before
+			}
+			why.raised(el, raise)
+			if got := why[el]; got != tt.want {
+				t.Errorf("causes.raised recorded %+v, want %+v", got, tt.want)
+			}
+		})
+	}
+}

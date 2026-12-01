@@ -46,15 +46,15 @@ type emitter struct {
 	base            lex.Pos // the position of src[0]
 	cls             classes
 	opaque          map[htt.Node]bool
-	asWrittenDefine map[*htt.DefineNode]bool // define bodies left as written
-	verbatim        [][2]int                 // source spans never edited: muxt:fmt regions
-	frozenBranches  map[*htt.BranchNode]bool // memo of frozenBranch
-	left, right     string                   // the template delimiters
-	actions         []*actionToken           // in source order (collectActions)
-	printed         []*actionToken           // the actions not left as written
-	unread          bool                     // an action collectActions could not find in src (errActionUnread)
-	unprinted       []string                 // names of the defines, blocks and template calls collectActions did not find a token for
-	renames         map[string]string        // name → canonical name, for the names planRenames changes
+	asWrittenDefine map[*htt.DefineNode]Reason // define bodies left as written, and why
+	verbatim        [][2]int                   // source spans never edited: muxt:fmt regions
+	frozenBranches  map[*htt.BranchNode]bool   // memo of frozenBranch
+	left, right     string                     // the template delimiters
+	actions         []*actionToken             // in source order (collectActions)
+	printed         []*actionToken             // the actions not left as written
+	unread          bool                       // an action collectActions could not find in src (errActionUnread)
+	unprinted       []string                   // names of the defines, blocks and template calls collectActions did not find a token for
+	renames         map[string]string          // name → canonical name, for the names planRenames changes
 	edits           []edit
 	regions         []keptSpan // what the emitter left as written, in the order it came to them
 }
@@ -76,7 +76,7 @@ type openOptional struct {
 
 // newEmitter returns the emitter of root, whose source is src starting
 // at position base, written with the delimiters left and right.
-func newEmitter(src string, base lex.Pos, root *htt.ListNode, left, right string, cls classes, asWritten map[*htt.DefineNode]bool, dir *directives, names nameRule) *emitter {
+func newEmitter(src string, base lex.Pos, root *htt.ListNode, left, right string, cls classes, asWritten map[*htt.DefineNode]Reason, dir *directives, names nameRule) *emitter {
 	e := &emitter{
 		src:             src,
 		base:            base,
@@ -321,7 +321,7 @@ func (e *emitter) item(n htt.Node, depth, after int, open []openOptional, frozen
 	case *htt.RangeNode:
 		e.branch(&n.BranchNode, depth, frozen)
 	case *htt.DefineNode:
-		if n.Body != nil && !e.asWrittenDefine[n] {
+		if n.Body != nil && e.asWrittenDefine[n] == ReasonNone {
 			e.list(n.Body, n.Body.Nodes, 0, 0, nil, false, false)
 		}
 	case *htt.BlockNode:
@@ -416,7 +416,7 @@ func (e *emitter) leftWhole(key htt.Node, i int, n htt.Node, depth int) bool {
 	case *htt.HTMLElementNode:
 		return e.opaque[n] && e.spansLines(n.AttrEnd, elementEnd(n))
 	case *htt.DefineNode:
-		return e.asWrittenDefine[n] && e.spansLines(n.Start(), n.End()) ||
+		return e.asWrittenDefine[n] != ReasonNone && e.spansLines(n.Start(), n.End()) ||
 			n.Body != nil && e.spansLines(n.Start(), n.Body.Start())
 	case *htt.BlockNode:
 		return n.Body != nil && e.spansLines(n.Start(), n.Body.Start())

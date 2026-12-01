@@ -54,3 +54,11 @@ func reasonOf(c analysis.UnknownCause) Reason {
 	}
 	return ReasonNone
 }
+
+// raised records b for el, whose white-space a call site's mode made more
+// preserving, unless el has a reason already: the first stays.
+func (c causes) raised(el *htt.HTMLElementNode, b blame) {
+	if _, has := c[el]; !has {
+		c[el] = b
+	}
+}

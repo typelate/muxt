@@ -110,11 +110,11 @@ func (f *formatter) format(src string, base lex.Pos, list *htt.ListNode, dir *di
 	sites := f.callSiteTrees(list, styles)
 	// With a template of the package unreadable, call sites may be
 	// missing: every body's root mode is unknown.
-	floor := analysis.WhiteSpaceCollapse
+	var floor rootMode
 	if f.whitespace.MissingSheets {
-		floor = analysis.WhiteSpaceUnknown
+		floor = rootMode{ws: analysis.WhiteSpaceUnknown, why: ReasonSheetsUnread}
 	}
-	callSiteModes(sites, styles, floor)
+	callSiteModes(sites, styles, floor, why)
 	moved := analysis.WhiteSpaceMovedMatcher(trees, f.whitespace)
 	if _, asIs := unsureMisnested(list, styles, moved, why); asIs {
 		return f.actionsOnly(src, base, list, dir)
@@ -124,7 +124,7 @@ func (f *formatter) format(src string, base lex.Pos, list *htt.ListNode, dir *di
 		return f.actionsOnly(src, base, list, dir)
 	}
 	// The elements made unsure may hold call sites.
-	modes := callSiteModes(sites, styles, floor)
+	modes := callSiteModes(sites, styles, floor, why)
 	verbatimDefines(list, modes, bodies)
 	e := newEmitter(src, base, list, f.leftDelim, f.rightDelim, classifyModes(list, styles, modes), bodies, dir, f.nameRule())
 	e.edits = f.testEdits
@@ -299,9 +299,9 @@ func normalizeLineEndings(src string) string {
 // of <path/> called only inside <svg> is no obstacle. With no such
 // place, or with one of them HTML, the body is HTML content; so is the
 // body of a route, which Go executes.
-func ignoredSelfCloses(root *htt.ListNode, context []*htt.Tree) (whole bool, bodies map[*htt.DefineNode]bool) {
+func ignoredSelfCloses(root *htt.ListNode, context []*htt.Tree) (whole bool, bodies map[*htt.DefineNode]Reason) {
 	s := selfCloseScan{
-		bodies:   make(map[*htt.DefineNode]bool),
+		bodies:   make(map[*htt.DefineNode]Reason),
 		names:    make(map[string]bool),
 		defined:  make(map[string]*htt.ListNode),
 		sites:    make(map[string]int),
@@ -374,8 +374,8 @@ func ignoredSelfCloses(root *htt.ListNode, context []*htt.Tree) (whole bool, bod
 
 type selfCloseScan struct {
 	whole  bool
-	bodies map[*htt.DefineNode]bool
-	names  map[string]bool // defines and blocks holding one
+	bodies map[*htt.DefineNode]Reason // each is ReasonSelfClose
+	names  map[string]bool            // defines and blocks holding one
 
 	// defined is the body of each define and block of the file, by name.
 	defined map[string]*htt.ListNode
@@ -526,7 +526,7 @@ func (s *selfCloseScan) found(enclosing []htt.Node) {
 		s.whole = true
 		return
 	}
-	s.bodies[define] = true
+	s.bodies[define] = ReasonSelfClose
 }
 
 // breakoutTags are the start tags that end SVG and MathML content (HTML
