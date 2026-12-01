@@ -44,6 +44,19 @@ func TestFormatSaysWhy(t *testing.T) {
 		assert.Equal(t, "warning: page.gohtml:1:1: stylesheet \"https://cdn.example.com/x.css\" could not be read; elements with a class or id are left as written\n", stderr, "muxt fmt -l page.gohtml")
 	})
 
+	t.Run("a warning leaves the exit status of -l", func(t *testing.T) {
+		wd := staticAssetsModule(t)
+		const link = "<link rel=\"stylesheet\" href=\"https://cdn.example.com/x.css\">\n"
+		writeTestFile(t, wd, "same.gohtml", link+"{{.X}}\n")
+		writeTestFile(t, wd, "differs.gohtml", link+"{{ .X }}\n")
+		stdout, _, err := runFormat(t, wd, "", "-l", "same.gohtml")
+		require.NoError(t, err, "muxt fmt -l same.gohtml")
+		assert.Empty(t, stdout, "muxt fmt -l same.gohtml")
+		stdout, _, err = runFormat(t, wd, "", "-l", "differs.gohtml")
+		require.Error(t, err, "muxt fmt -l differs.gohtml")
+		assert.Equal(t, "differs.gohtml\n", stdout, "muxt fmt -l differs.gohtml")
+	})
+
 	t.Run("a served sheet whose file is not there does not stop -w", func(t *testing.T) {
 		wd := staticAssetsModule(t)
 		const link = "<link rel=\"stylesheet\" href=\"/static/gone.css\">\n"
