@@ -19,12 +19,19 @@ import (
 func staticAssetsModule(t *testing.T) string {
 	t.Helper()
 	wd := t.TempDir()
-	writeTestFile(t, wd, "go.mod", "module example.com/m\n\ngo 1.22\n")
-	writeTestFile(t, wd, "t.go", "package m\n\nimport \"embed\"\n\n//go:embed *.gohtml\nvar f embed.FS\n")
-	require.NoError(t, os.Mkdir(filepath.Join(wd, "assets"), 0o755))
-	writeTestFile(t, wd, filepath.Join("assets", "app.css"), ".code{white-space:pre}\n")
-	writeTestFile(t, wd, "template_routes.go", header.Format([]string{"--input-static-assets-directory=assets", "--output-static-assets-path=/static"}, "v1")+"package m\n")
+	writeStaticAssetsModule(t, wd)
 	return wd
+}
+
+// writeStaticAssetsModule writes the module staticAssetsModule describes
+// in dir, which exists.
+func writeStaticAssetsModule(t *testing.T, dir string) {
+	t.Helper()
+	writeTestFile(t, dir, "go.mod", "module example.com/m\n\ngo 1.22\n")
+	writeTestFile(t, dir, "t.go", "package m\n\nimport \"embed\"\n\n//go:embed *.gohtml\nvar f embed.FS\n")
+	require.NoError(t, os.Mkdir(filepath.Join(dir, "assets"), 0o755))
+	writeTestFile(t, dir, filepath.Join("assets", "app.css"), ".code{white-space:pre}\n")
+	writeTestFile(t, dir, "template_routes.go", header.Format([]string{"--input-static-assets-directory=assets", "--output-static-assets-path=/static"}, "v1")+"package m\n")
 }
 
 // unembeddedModule writes a module whose package embeds layout.gohtml
