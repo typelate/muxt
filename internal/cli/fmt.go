@@ -162,8 +162,8 @@ func (r *formatRun) sayUnread(f *formatFile, unread []htmlanalysis.UnreadSheet) 
 }
 
 // noteUnembedded says once per run that no Go package embeds f, when f
-// holds an element whose class or id that matters for: the stylesheets
-// that style it are unknown. A file with none is formatted in full, and
+// holds an element with a class or id: the stylesheets that could style
+// it are unknown. A file with none is formatted in full, and
 // standard input says nothing.
 func (r *formatRun) noteUnembedded(f *formatFile, pkg formatPackage) {
 	if r.noted || f.dir == "" || pkg.keys[f.key] || f.tree == nil || htmlanalysis.NamedElement(f.tree) == nil {
