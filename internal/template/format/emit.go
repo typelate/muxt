@@ -470,12 +470,9 @@ func (e *emitter) element(el *htt.HTMLElementNode, depth, after int, open []open
 }
 
 // keep records src[start:end] as left as written for why, with what else
-// the cause keeps. A span with no reason is not recorded: it prints
-// nothing a person could act on.
+// the cause keeps. A span with no reason is recorded too, so a decision
+// site that forgot its reason shows (TestCorpusRegionsHaveReasons).
 func (e *emitter) keep(start, end lex.Pos, why Reason, also Also) {
-	if why == ReasonNone {
-		return
-	}
 	e.regions = append(e.regions, keptSpan{start: int(start - e.base), end: int(end - e.base), reason: why, also: also})
 }
 
