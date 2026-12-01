@@ -195,12 +195,12 @@ func TestSourceRegions(t *testing.T) {
 		{
 			name: "unread start tag keeps its parent",
 			src:  "<div>\n<ul>\n<li/x>\nx\n</ul>\n</div>\n",
-			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonUnreadTag}},
+			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonUnreadTag, Cause: format.Position{Line: 3, Col: 1}}},
 		},
 		{
 			name: "unread start tag keeps its parent, below formatting elements",
 			src:  "<main>\n<div>\n<b>\n<span{{.A}}>\ny\n</span>\n</b>\n</div>\n</main>\n",
-			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonUnreadTag}},
+			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonUnreadTag, Cause: format.Position{Line: 4, Col: 1}}},
 		},
 		{
 			name: "file whose paragraph a pre start tag closes",

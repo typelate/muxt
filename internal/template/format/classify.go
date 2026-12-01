@@ -1034,7 +1034,6 @@ func unsureMisnested(root *htt.ListNode, styles analysis.Whitespaces, moved anal
 		}
 	}
 	misnested := blame{reason: ReasonMisnested, at: noPlace}
-	unreadBlame := blame{reason: ReasonUnreadTag, at: noPlace}
 	flagged := make(map[lex.Pos]bool)
 	for _, d := range analysis.CheckStructure(tree) {
 		flagged[d.Pos] = true
@@ -1047,7 +1046,8 @@ func unsureMisnested(root *htt.ListNode, styles analysis.Whitespaces, moved anal
 	var asWritten []blamed
 	// unreadStarts hold a start tag the parser read as text: the
 	// browser holds open an element the template tree does not have.
-	unreadStarts := make(map[*htt.TextNode]bool)
+	// The value is why, and where the tag is.
+	unreadStarts := make(map[*htt.TextNode]blame)
 	// closesP are the start tags that close a p ancestor (closesParagraph).
 	closesP := make(map[*htt.HTMLElementNode]bool)
 	htt.WalkPath(tree, func(_ *htt.Tree, path []htt.Node, n htt.Node) {
@@ -1055,26 +1055,27 @@ func unsureMisnested(root *htt.ListNode, styles analysis.Whitespaces, moved anal
 			// A tag the parser read as text is an element the
 			// template tree does not have: its parent is misnested,
 			// and, for a start tag, written as it is.
-			kind := unreadMarkupIn(text.Text)
+			kind, offset := unreadMarkupAt(text.Text)
 			if kind == unreadNone || kind == unreadRetokenizes || inRawText(path) {
 				return
 			}
+			unread := blame{reason: ReasonUnreadTag, at: text.Start() + lex.Pos(offset)}
 			if kind == unreadTag {
-				unreadStarts[text] = true
+				unreadStarts[text] = unread
 				if hasUnreadStartTag(text.Text) {
 					// What follows is its content to an ancestor
 					// whose end tag pops it.
 					if whole, parent := unreadPreformattedReach(path); whole {
-						wholeBecause(unreadBlame)
+						wholeBecause(unread)
 					} else {
-						asWritten = append(asWritten, blamed{parent, unreadBlame})
+						asWritten = append(asWritten, blamed{parent, unread})
 					}
 				}
 			}
 			if parent := nearestElement(path); parent != nil {
 				flagged[parent.Start()] = true
 				if kind == unreadTag {
-					asWritten = append(asWritten, blamed{parent, unreadBlame})
+					asWritten = append(asWritten, blamed{parent, unread})
 				}
 			}
 			return
@@ -1149,11 +1150,11 @@ func unsureMisnested(root *htt.ListNode, styles analysis.Whitespaces, moved anal
 		return g, stop
 	}
 	htt.WalkPath(tree, func(_ *htt.Tree, path []htt.Node, n htt.Node) {
-		if text, ok := n.(*htt.TextNode); ok && unreadStarts[text] {
+		if text, ok := n.(*htt.TextNode); ok && unreadStarts[text].reason != ReasonNone {
 			if parent := nearestElement(path); parent != nil && parent.Closed && endTagPops[strings.ToLower(parent.TagName)] && !hasUnreadSpecialTag(text.Text) {
 				return // the parent's end tag closes it; the parent is as written
 			}
-			g, stop := mark(path, nil, unreadBlame)
+			g, stop := mark(path, nil, unreadStarts[text])
 			held = append(held, reach{stop, g})
 			return
 		}

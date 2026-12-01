@@ -644,30 +644,41 @@ const (
 
 // unreadMarkupIn reports the strongest unread markup in text.
 func unreadMarkupIn(text []byte) unreadMarkup {
-	found := unreadNone
+	kind, _ := unreadMarkupAt(text)
+	return kind
+}
+
+// unreadMarkupAt is unreadMarkupIn with the offset in text of the < of the
+// first markup of that kind.
+func unreadMarkupAt(text []byte) (unreadMarkup, int) {
+	found, at := unreadNone, 0
 	for i := 0; i+1 < len(text); i++ {
 		if text[i] != '<' {
 			continue
 		}
 		switch c := text[i+1]; {
 		case c == '!', c == '?':
-			return unreadRetokenizes
+			return unreadRetokenizes, i
 		case c == '/' && (i+2 >= len(text) || !isASCIILetter(text[i+2])):
-			return unreadRetokenizes
+			return unreadRetokenizes, i
 		case c == '/':
-			found = max(found, unreadEndTag)
+			if found < unreadEndTag {
+				found, at = unreadEndTag, i
+			}
 		case isASCIILetter(c):
 			end := i + 1
 			for end < len(text) && !isTagNameEnd(text[end]) {
 				end++
 			}
 			if rawTextTags[strings.ToLower(string(text[i+1:end]))] {
-				return unreadRetokenizes
+				return unreadRetokenizes, i
 			}
-			found = unreadTag
+			if found < unreadTag {
+				found, at = unreadTag, i
+			}
 		}
 	}
-	return found
+	return found, at
 }
 
 // isTagNameEnd reports whether c ends a tag name (HTML §13.2.5.8), or
