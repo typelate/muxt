@@ -119,8 +119,8 @@ func (f *formatter) format(src string, base lex.Pos, list *htt.ListNode, dir *di
 	}
 	callSiteModes(sites, styles, floor, why)
 	moved := analysis.WhiteSpaceMovedMatcher(trees, f.whitespace)
-	if _, asIs := unsureMisnested(list, styles, moved, why); asIs {
-		return f.actionsOnly(src, base, list, dir)
+	if b, asIs := unsureMisnested(list, styles, moved, why); asIs {
+		return f.writtenWhole(src, base, list, dir, b.reason)
 	}
 	unsureReopened(list, styles, moved, why)
 	if b, asIs := unsureParsedElsewhere(list, styles, f.whitespace.Context, moved, why); asIs {

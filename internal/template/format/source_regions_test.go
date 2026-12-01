@@ -203,6 +203,16 @@ func TestSourceRegions(t *testing.T) {
 			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonUnreadTag}},
 		},
 		{
+			name: "file whose paragraph a pre start tag closes",
+			src:  "<p>\n<pre>\n</p>\na\n",
+			want: []format.Region{{Line: 1, Col: 1, Reason: format.ReasonMisnested}},
+		},
+		{
+			name: "file with a pre start tag the parser could not read",
+			src:  "<pre/x>\n  0\n</pre>\n<p>\ny\n</p>\n",
+			want: []format.Region{{Line: 1, Col: 1, Reason: format.ReasonUnreadTag}},
+		},
+		{
 			name: "define body holding an ignored self-closing tag",
 			src:  "<p>\nhi\n</p>\n{{define \"a\"}}\n<div/>\n<p>\nx\n</p>\n{{end}}\n",
 			want: []format.Region{{Line: 4, Col: 1, Reason: format.ReasonSelfClose}},
