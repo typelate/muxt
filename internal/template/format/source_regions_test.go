@@ -195,9 +195,18 @@ func TestSourceRegions(t *testing.T) {
 			want: []format.Region{{Line: 3, Col: 1, Reason: format.ReasonCalledWhereKept}},
 		},
 		{
-			name: "element of a define called where CSS preserves white-space",
+			name: "define holding an element called where CSS preserves white-space",
 			src:  "<div style=\"white-space: pre\">{{template \"a\"}}</div>\n{{define \"a\"}}\n<p>\nx\n</p>\n{{end}}\n",
-			want: []format.Region{{Line: 3, Col: 1, Reason: format.ReasonCalledWhereKept}},
+			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonCalledWhereKept}},
+		},
+		{
+			name: "define called where CSS preserves white-space",
+			src:  "<div style=\"white-space: pre-wrap\">{{template \"a\"}}</div>\n{{define \"a\"}}\na\n  b\n{{end}}\n",
+			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonCalledWhereKept}},
+		},
+		{
+			name: "define called where CSS keeps line breaks",
+			src:  "<div style=\"white-space: pre-line\">{{template \"a\"}}</div>\n{{define \"a\"}}\na\n  b\n{{end}}\n",
 		},
 		{
 			name: "element at the top of a define called inside pre",

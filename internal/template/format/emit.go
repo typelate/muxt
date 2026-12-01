@@ -194,6 +194,12 @@ func (e *emitter) list(key htt.Node, children []htt.Node, depth, closeDepth int,
 		// recorded is the region, and an item's own comes after.
 		e.keepFrozen(cause, e.alsoSiblings(cause))
 	}
+	if !frozen && !own && e.cls.preserved[key] && e.keepsLineStart(key, items) {
+		// Its call sites keep every run as written, so nothing needs
+		// freezing, but the body is left as written all the same.
+		span := e.ownerSpan(key)
+		e.keep(span.Start(), span.End(), e.cls.why[key].reason, AlsoNone)
+	}
 	for i, item := range items {
 		if el, ok := item.(*htt.HTMLElementNode); ok {
 			depth, open = impliedEnds(strings.ToLower(el.TagName), depth, open)

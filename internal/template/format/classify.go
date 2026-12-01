@@ -36,8 +36,12 @@ type classes struct {
 	// to those preserved by nature (pre, script, custom elements, SVG text)
 	// or by known CSS.
 	unsure map[htt.Node]bool
-	// why is why each child list in unsure is: the reason of the call
-	// sites that make the body's white-space unknown.
+	// preserved are the child lists of define and block bodies whose call
+	// sites are known to preserve white-space: their runs stay as written
+	// although no element of the list is opaque.
+	preserved map[htt.Node]bool
+	// why is why each child list in unsure or preserved is: the reason of
+	// the call sites that make the body's white-space unknown or kept.
 	why map[htt.Node]blame
 	// owner maps the body list of a define or block to that define or
 	// block, the region a body whose white-space is unknown is left as
@@ -93,11 +97,12 @@ func classifyModes(root *htt.ListNode, styles analysis.Whitespaces, modes map[st
 		modes:  modes,
 		causes: why,
 		out: classes{
-			gaps:   make(map[gapKey]gap),
-			runs:   make(map[*htt.TextNode][]gap),
-			unsure: make(map[htt.Node]bool),
-			why:    make(map[htt.Node]blame),
-			owner:  make(map[htt.Node]htt.Node),
+			gaps:      make(map[gapKey]gap),
+			runs:      make(map[*htt.TextNode][]gap),
+			unsure:    make(map[htt.Node]bool),
+			preserved: make(map[htt.Node]bool),
+			why:       make(map[htt.Node]blame),
+			owner:     make(map[htt.Node]htt.Node),
 		},
 	}
 	c.build(root, root.Nodes, nil, false, analysis.WhiteSpaceCollapse, ReasonNone, false)
@@ -177,8 +182,12 @@ func (c *classifier) build(key htt.Node, children []htt.Node, owner htt.Node, is
 	items, gaps := splitChildren(children)
 	l := &childList{key: key, items: items, gaps: gaps, mode: mode, owner: owner, isElse: isElse}
 	c.order = append(c.order, l)
-	if mode == analysis.WhiteSpaceUnknown {
+	switch mode {
+	case analysis.WhiteSpaceUnknown:
 		c.out.unsure[key] = true
+		c.out.why[key] = blame{reason: why, at: noPlace}
+	case analysis.WhiteSpacePreserve:
+		c.out.preserved[key] = true
 		c.out.why[key] = blame{reason: why, at: noPlace}
 	}
 	for _, item := range items {
