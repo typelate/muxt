@@ -156,6 +156,33 @@ func TestResolvedStylesheetsWhitespace(t *testing.T) {
 	}
 }
 
+// TestResolveStylesheetsAllRead names nothing when every sheet was read.
+func TestResolveStylesheetsAllRead(t *testing.T) {
+	file := func(text string) *fstest.MapFile { return &fstest.MapFile{Data: []byte(text)} }
+	assets := []StaticAssets{{Prefix: "/static/", PathMethod: "ReadStatic", Files: fstest.MapFS{
+		"app.css":     file(`@import "parts/b.css";p{color:red}`),
+		"parts/b.css": file(`@import "../x.css";`),
+		"x.css":       file(`div{}`),
+	}}}
+	for _, source := range []string{
+		`<p>no sheets</p>`,
+		`<link rel="icon" href="https://cdn.example/a.css">`,
+		`<link rel="stylesheet" href="/static/x.css">`,
+		`<link rel="stylesheet" href="/static/app.css">`,
+		`<link rel="stylesheet" href="{{.Path.ReadStatic}}x.css"><link rel="stylesheet" href="/static/x.css">`,
+		`<style>@import "/static/app.css";</style>`,
+		`{{define "head"}}<link rel="stylesheet" href="/static/x.css">{{end}}`,
+	} {
+		t.Run(source, func(t *testing.T) {
+			trees := []*htt.Tree{parseWhitespaceTree(t, "t.gohtml", source)}
+			_, missing, unread, err := ResolveStylesheets(trees, assets)
+			if err != nil || missing || len(unread) != 0 {
+				t.Errorf("ResolveStylesheets(%q) = _, %v, %+v, %v; want no missing sheet, nothing unread and no error", source, missing, unread, err)
+			}
+		})
+	}
+}
+
 // TestResolveStylesheetsUnread names each sheet that could not be read, once,
 // at the first link or import that names it.
 func TestResolveStylesheetsUnread(t *testing.T) {
