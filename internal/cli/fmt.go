@@ -101,8 +101,9 @@ type saidSheet struct {
 
 // formatResult is what formatSource returned for a file.
 type formatResult struct {
-	out string
-	err error
+	out     string
+	regions []format.Region
+	err     error
 }
 
 // formatPackage is the Go package in a directory, as muxt fmt sees it:
@@ -278,13 +279,30 @@ func (r *formatRun) format(f *formatFile, all []*formatFile) {
 	keep := r.namesKept(f.dir, all)
 	result, ok := r.firstPass[f]
 	if !ok {
-		result.out, result.err = r.formatSource(f, all, keep.keep)
+		result = r.formatSource(f, all, keep.keep)
 	}
 	if result.err != nil {
 		r.report(result.err.Error())
 		return
 	}
+	// Here and not in formatSource: that runs twice for a file whose names
+	// change the result of its first pass, and the lines are said once.
+	if r.config.Verbose {
+		for _, region := range result.regions {
+			r.say(diagnostic.Diagnostic{
+				Severity: diagnostic.Note,
+				Place:    diagnostic.Place{File: f.name, Line: region.Line, Column: region.Col},
+				Message:  "left as written: " + region.String(),
+			})
+		}
+	}
 	r.write(f, []byte(result.out))
+}
+
+// say prints d as it is, with no prefix. Unlike report it leaves the exit
+// status, and unlike warn it is no problem: it explains what the command did.
+func (r *formatRun) say(d diagnostic.Diagnostic) {
+	_, _ = fmt.Fprintln(r.stderr, d.String())
 }
 
 // formatSource formats f, with the run's other files of f's package and
@@ -295,7 +313,7 @@ func (r *formatRun) format(f *formatFile, all []*formatFile) {
 // or parsed, or the package loads with errors, it may link or hold any
 // stylesheet, so f is formatted as with a link that does not resolve:
 // every element may have unknown CSS. The error is the line to report.
-func (r *formatRun) formatSource(f *formatFile, all []*formatFile, keep func(string) bool) (string, error) {
+func (r *formatRun) formatSource(f *formatFile, all []*formatFile, keep func(string) bool) formatResult {
 	pkg := r.packageIn(f.dir, all)
 	contextBroken := pkg.broken
 	var context []*htt.Tree
@@ -322,7 +340,7 @@ func (r *formatRun) formatSource(f *formatFile, all []*formatFile, keep func(str
 	}
 	styles, unread, err := formatStyles(f.dir, pkg.loaded, files, context)
 	if err != nil {
-		return "", fmt.Errorf("%s: %v", f.name, err)
+		return formatResult{err: fmt.Errorf("%s: %v", f.name, err)}
 	}
 	// A file the package does not embed is not one of its templates, so the
 	// package's stylesheets are not known to be all of this file's.
@@ -334,11 +352,11 @@ func (r *formatRun) formatSource(f *formatFile, all []*formatFile, keep func(str
 		r.noteUnembedded(f, styles.AuthorCSSKnown)
 	}
 	styles.MissingSheets = styles.MissingSheets || contextBroken
-	out, err := format.Source(f.name, string(f.source), format.Styles(styles), format.KeepNames(keep))
+	out, regions, err := format.SourceRegions(f.name, string(f.source), format.Styles(styles), format.KeepNames(keep))
 	if err != nil {
-		return "", errors.New(formatErrorLine(f.name, err))
+		return formatResult{err: errors.New(formatErrorLine(f.name, err))}
 	}
-	return out, nil
+	return formatResult{out: out, regions: regions}
 }
 
 // keptNames are the template names of a package whose spellings stay as
@@ -409,11 +427,11 @@ func (r *formatRun) findNamesKept(dir string, all []*formatFile) keptNames {
 			continue
 		}
 		changes[f] = names
-		out, err := r.formatSource(f, all, first.keep)
-		r.firstPass[f] = formatResult{out: out, err: err}
+		result := r.formatSource(f, all, first.keep)
+		r.firstPass[f] = result
 		tree := f.tree
-		if err == nil {
-			if again, err := parseFormatTree(f.name, []byte(out)); err == nil {
+		if result.err == nil {
+			if again, err := parseFormatTree(f.name, []byte(result.out)); err == nil {
 				tree = again
 			}
 		}
