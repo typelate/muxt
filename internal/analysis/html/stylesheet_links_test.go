@@ -183,6 +183,21 @@ func TestResolveStylesheetsUnread(t *testing.T) {
 			source: "<link rel=\"stylesheet\" href=\"https://cdn.example/a.css\">\n<link rel=\"stylesheet\" href=\"https://cdn.example/a.css\">",
 			want:   []UnreadSheet{{Reference: "https://cdn.example/a.css", Place: at(1, 1)}},
 		},
+		{
+			name:   "served and absent",
+			source: "<p>\n<link rel=\"stylesheet\" href=\"/static/nope.css\">",
+			want:   []UnreadSheet{{Reference: "/static/nope.css", Place: at(2, 1), Served: true}},
+		},
+		{
+			name:   "served through the path method and absent",
+			source: `<link rel="stylesheet" href="{{.Path.ReadStatic}}nope.css">`,
+			want:   []UnreadSheet{{Reference: "/static/nope.css", Place: at(1, 1), Served: true}},
+		},
+		{
+			name:   "served and absent, linked twice",
+			source: "<link rel=\"stylesheet\" href=\"/static/nope.css\">\n<link rel=\"stylesheet\" href=\"{{.Path.ReadStatic}}nope.css\">",
+			want:   []UnreadSheet{{Reference: "/static/nope.css", Place: at(1, 1), Served: true}},
+		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			trees := []*htt.Tree{parseWhitespaceTree(t, "t.gohtml", test.source)}

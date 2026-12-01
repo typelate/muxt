@@ -84,6 +84,11 @@ type UnreadSheet struct {
 	Reference string
 	// Place is the link or import that names the sheet.
 	Place diagnostic.Place
+	// Served reports that a static assets route serves Reference and the
+	// file is not there: muxt was told where the file is. Every other
+	// unread sheet is one no run could read, such as a sheet on another
+	// site.
+	Served bool
 }
 
 // placeAt is where pos is in tree: the file the tree was read from, or the
@@ -234,13 +239,16 @@ func (r *stylesheetResolver) load(ref, base string, conditional bool, at diagnos
 		return
 	}
 	r.loaded[urlPath] = -1
-	text, ok, err := r.read(urlPath)
+	text, ok, absent, err := r.read(urlPath)
 	if err != nil {
 		r.err = err
 		return
 	}
 	if !ok {
 		r.missing = true
+		if absent {
+			r.unreadSheet(UnreadSheet{Reference: urlPath, Place: at, Served: true})
+		}
 		return
 	}
 	r.loaded[urlPath] = len(r.sheets)
@@ -249,8 +257,9 @@ func (r *stylesheetResolver) load(ref, base string, conditional bool, at diagnos
 }
 
 // read returns the file the route with the longest matching prefix serves
-// at urlPath; ok is false when it serves none.
-func (r *stylesheetResolver) read(urlPath string) (text string, ok bool, err error) {
+// at urlPath; ok is false when it serves none. absent reports that the
+// route serves the path and the file is not there.
+func (r *stylesheetResolver) read(urlPath string) (text string, ok, absent bool, err error) {
 	var route *StaticAssets
 	for i, assets := range r.assets {
 		if strings.HasPrefix(urlPath, assets.Prefix) && (route == nil || len(assets.Prefix) > len(route.Prefix)) {
@@ -258,32 +267,32 @@ func (r *stylesheetResolver) read(urlPath string) (text string, ok bool, err err
 		}
 	}
 	if route == nil {
-		return "", false, nil
+		return "", false, false, nil
 	}
 	name := strings.TrimPrefix(urlPath, route.Prefix)
 	if name == "" || !fs.ValidPath(name) {
-		return "", false, nil
+		return "", false, false, nil
 	}
 	for element := range strings.SplitSeq(name, "/") {
 		if strings.HasPrefix(element, ".") || strings.HasPrefix(element, "_") {
-			return "", false, nil
+			return "", false, false, nil
 		}
 	}
 	info, err := fs.Stat(route.Files, name)
 	if errors.Is(err, fs.ErrNotExist) {
-		return "", false, nil
+		return "", false, true, nil
 	}
 	if err != nil {
-		return "", false, fmt.Errorf("reading stylesheet %s: %w", urlPath, err)
+		return "", false, false, fmt.Errorf("reading stylesheet %s: %w", urlPath, err)
 	}
 	if info.IsDir() {
-		return "", false, nil
+		return "", false, false, nil
 	}
 	data, err := fs.ReadFile(route.Files, name)
 	if err != nil {
-		return "", false, fmt.Errorf("reading stylesheet %s: %w", urlPath, err)
+		return "", false, false, fmt.Errorf("reading stylesheet %s: %w", urlPath, err)
 	}
-	return string(data), true, nil
+	return string(data), true, false, nil
 }
 
 // imports loads the sheets css imports; base is the URL of its sheet, and
