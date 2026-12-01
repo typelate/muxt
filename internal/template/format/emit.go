@@ -256,28 +256,41 @@ func (e *emitter) frozenList(key htt.Node, items []htt.Node) *frozenCause {
 	if !unsure {
 		return nil
 	}
-	// The list's own white-space is unknown: the region is the define or
-	// block whose body it is, else the list.
-	span := key
-	if owner, ok := e.cls.owner[key]; ok {
-		span = owner
+	if !e.keepsLineStart(key, items) {
+		return nil
 	}
-	own := &frozenCause{start: span.Start(), end: span.End(), blame: e.cls.why[key]}
+	span := e.ownerSpan(key)
+	return &frozenCause{start: span.Start(), end: span.End(), blame: e.cls.why[key]}
+}
+
+// ownerSpan is the node a list whose own white-space is unknown or kept
+// is left as written in: the define or block whose body it is, else the
+// list.
+func (e *emitter) ownerSpan(key htt.Node) htt.Node {
+	if owner, ok := e.cls.owner[key]; ok {
+		return owner
+	}
+	return key
+}
+
+// keepsLineStart reports whether a preserved run of the list key starts a
+// line: a line whose indentation stays as written.
+func (e *emitter) keepsLineStart(key htt.Node, items []htt.Node) bool {
 	for i := range len(items) + 1 {
 		if g, ok := e.cls.gaps[gapKey{key, i}]; ok && g.class == runPreserved && startsLine(g) {
-			return own
+			return true
 		}
 	}
 	for _, item := range items {
 		if text, ok := item.(*htt.TextNode); ok {
 			for _, r := range e.cls.runs[text] {
 				if r.class == runPreserved && startsLine(r) {
-					return own
+					return true
 				}
 			}
 		}
 	}
-	return nil
+	return false
 }
 
 // frozenBranch returns what freezes one of b's bodies, through a chained
