@@ -205,6 +205,12 @@ func TestSourceRegions(t *testing.T) {
 			want: []format.Region{{Line: 2, Col: 15, Reason: format.ReasonCalledWhereKept}},
 		},
 		{
+			name: "define called where an action may set the style",
+			src:  "<div style=\"{{.S}}\">{{template \"a\"}}</div>\n{{define \"a\"}}\na\n  b\n{{end}}\n",
+			opts: unknownStyle,
+			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonCalledWhereKept}},
+		},
+		{
 			name: "file that starts with a muxt:fmt off nothing ends",
 			src:  "{{/* muxt:fmt off */}}\n<div>\n<p>\nx\n</p>\n</div>\n",
 			want: []format.Region{{Line: 1, Col: 1, Reason: format.ReasonDirective, Verb: "off"}},
