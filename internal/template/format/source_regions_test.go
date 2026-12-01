@@ -200,6 +200,16 @@ func TestSourceRegions(t *testing.T) {
 			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonCalledWhereKept}},
 		},
 		{
+			name: "define holding a branch called inside pre",
+			src:  "<pre>{{template \"b\"}}</pre>\n{{define \"b\"}}{{if .}}\n  y\n{{end}}{{end}}\n",
+			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonCalledWhereKept}},
+		},
+		{
+			name: "define holding a branch called where CSS preserves white-space",
+			src:  "<div style=\"white-space: pre\">{{template \"b\"}}</div>\n{{define \"b\"}}{{if .}}\n  y\n{{end}}{{end}}\n",
+			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonCalledWhereKept}},
+		},
+		{
 			name: "element of a define called inside a custom element",
 			src:  "<my-el>{{template \"a\"}}</my-el>\n{{define \"a\"}}\n<p>\nx\n</p>\n{{end}}\n",
 			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonCalledWhereKept}},
