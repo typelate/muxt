@@ -74,6 +74,15 @@ func TestFormatSaysWhy(t *testing.T) {
 		}
 	})
 
+	t.Run("a package that fails to load adds nothing", func(t *testing.T) {
+		wd := staticAssetsModule(t)
+		writeTestFile(t, wd, "t.go", "package m\n\nimport \"embed\"\n\n//go:embed *.gohtml *.txt\nvar f embed.FS\n")
+		writeTestFile(t, wd, "page.gohtml", "<link rel=\"stylesheet\" href=\"/static/gone.css\">\n<link rel=\"stylesheet\" href=\"/styles.css\">\n{{.X}}\n")
+		_, stderr, err := runFormat(t, wd, "", "-l", "page.gohtml")
+		require.Error(t, err, "muxt fmt -l page.gohtml")
+		assert.Equal(t, "t.go:5:21: pattern *.txt: no matching files found\n", stderr, "muxt fmt -l page.gohtml")
+	})
+
 	t.Run("a warning leaves the exit status of -l", func(t *testing.T) {
 		wd := staticAssetsModule(t)
 		const link = "<link rel=\"stylesheet\" href=\"https://cdn.example.com/x.css\">\n"

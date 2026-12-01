@@ -287,7 +287,11 @@ func (r *formatRun) formatSource(f *formatFile, all []*formatFile, keep func(str
 	if err != nil {
 		return "", fmt.Errorf("%s: %v", f.name, err)
 	}
-	r.sayUnread(f, unread)
+	if !contextBroken {
+		// A package that fails to load, or a template that cannot be read or
+		// parsed, is reported on its own and may link any sheet.
+		r.sayUnread(f, unread)
+	}
 	styles.MissingSheets = styles.MissingSheets || contextBroken
 	out, err := format.Source(f.name, string(f.source), format.Styles(styles), format.KeepNames(keep))
 	if err != nil {
