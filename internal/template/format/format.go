@@ -123,8 +123,8 @@ func (f *formatter) format(src string, base lex.Pos, list *htt.ListNode, dir *di
 		return f.actionsOnly(src, base, list, dir)
 	}
 	unsureReopened(list, styles, moved, why)
-	if _, asIs := unsureParsedElsewhere(list, styles, f.whitespace.Context, moved, why); asIs {
-		return f.actionsOnly(src, base, list, dir)
+	if b, asIs := unsureParsedElsewhere(list, styles, f.whitespace.Context, moved, why); asIs {
+		return f.writtenWhole(src, base, list, dir, b.reason)
 	}
 	// The elements made unsure may hold call sites.
 	modes := callSiteModes(sites, styles, floor, why)

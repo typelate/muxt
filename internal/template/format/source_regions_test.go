@@ -224,6 +224,12 @@ func TestSourceRegions(t *testing.T) {
 			want: []format.Region{{Line: 1, Col: 1, Reason: format.ReasonUnparsedMarkup}},
 		},
 		{
+			name: "text in the head of a file whose body preserves white-space",
+			src:  "<html><head><style>body{white-space:pre-wrap}</style>x</head>\n<body>\n<p>a</p>\n</body></html>\n",
+			opts: []format.Option{format.Styles(analysis.WhitespaceOptions{AuthorCSSKnown: true})},
+			want: []format.Region{{Line: 1, Col: 1, Reason: format.ReasonHeadText}},
+		},
+		{
 			name: "define called where white-space is collapsed",
 			src:  "<div>{{template \"a\"}}</div>\n{{define \"a\"}}\n<p>\nx\n</p>\n{{end}}\n",
 		},
