@@ -3,6 +3,7 @@ package cli
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -35,4 +36,15 @@ func TestFormatSaysWhy(t *testing.T) {
 		_, stderr, _ := runFormat(t, wd, "", "-l", "page.gohtml")
 		assert.Equal(t, "page.gohtml:1:1: stylesheet \"/static/gone.css\" could not be read; elements with a class or id are left as written\n", stderr, "muxt fmt -l page.gohtml")
 	})
+
+	// The page is left as written, so no mode finds a difference: the
+	// exit status is the line's alone.
+	for _, args := range [][]string{{}, {"-l"}, {"-d"}, {"-w"}} {
+		t.Run("a served sheet whose file is not there exits 1 with "+strings.Join(args, " "), func(t *testing.T) {
+			wd := staticAssetsModule(t)
+			writeTestFile(t, wd, "page.gohtml", "<link rel=\"stylesheet\" href=\"/static/gone.css\">\n<div class=\"code\">\n<p>a</p>\n</div>\n")
+			_, _, err := runFormat(t, wd, "", append(args, "page.gohtml")...)
+			require.Error(t, err, "muxt fmt %s page.gohtml", strings.Join(args, " "))
+		})
+	}
 }

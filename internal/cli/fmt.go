@@ -129,7 +129,7 @@ func (r *formatRun) sayUnread(unread []htmlanalysis.UnreadSheet) {
 			Place:    place,
 			Message:  fmt.Sprintf("stylesheet %q could not be read; elements with a class or id are left as written", sheet.Reference),
 		}
-		_, _ = fmt.Fprintln(r.stderr, d.String())
+		r.report(d.String())
 	}
 }
 
