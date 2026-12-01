@@ -204,6 +204,16 @@ func TestSourceRegions(t *testing.T) {
 			src:  "Hello, {{.Name}}\n",
 		},
 		{
+			name: "file with an ignored self-closing tag outside any define",
+			src:  "<div/>\n<p>\nx\n</p>\n",
+			want: []format.Region{{Line: 1, Col: 1, Reason: format.ReasonSelfClose}},
+		},
+		{
+			name: "file with an ignored self-closing tag in a block",
+			src:  "{{block \"a\" .}}<div/>{{end}}\n<p>\nx\n</p>\n",
+			want: []format.Region{{Line: 1, Col: 1, Reason: format.ReasonSelfClose}},
+		},
+		{
 			name: "define called where white-space is collapsed",
 			src:  "<div>{{template \"a\"}}</div>\n{{define \"a\"}}\n<p>\nx\n</p>\n{{end}}\n",
 		},

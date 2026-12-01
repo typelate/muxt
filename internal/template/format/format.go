@@ -98,7 +98,10 @@ type formatter struct {
 // returns the spans it left as written.
 func (f *formatter) format(src string, base lex.Pos, list *htt.ListNode, dir *directives) (string, []keptSpan, error) {
 	whole, bodies := ignoredSelfCloses(list, f.whitespace.Context)
-	if whole || hasUnparsedMarkup(list.Nodes) {
+	if whole {
+		return f.writtenWhole(src, base, list, dir, ReasonSelfClose)
+	}
+	if hasUnparsedMarkup(list.Nodes) {
 		return f.actionsOnly(src, base, list, dir)
 	}
 	trees := []*htt.Tree{{Root: list}}
@@ -141,6 +144,13 @@ func (f *formatter) actionsOnly(src string, base lex.Pos, list *htt.ListNode, di
 	f.renames = e.renames
 	out, err := e.apply()
 	return out, e.regions, err
+}
+
+// writtenWhole is actionsOnly for a source left as written whole for why:
+// it returns the one span of all of src, when src has a line to reindent.
+func (f *formatter) writtenWhole(src string, base lex.Pos, list *htt.ListNode, dir *directives, why Reason) (string, []keptSpan, error) {
+	out, spans, err := f.actionsOnly(src, base, list, dir)
+	return out, append(spans, keptWhole(src, why)...), err
 }
 
 // nameRule is what the emitter renames names by: KeepNames, and the
