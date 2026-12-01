@@ -245,11 +245,9 @@ func (c *classifier) isOpaque(el *htt.HTMLElementNode, svg bool) bool {
 }
 
 // opaqueByNature reports whether el is written as it is whatever the
-// CSS says (isOpaque): a tag opaqueTagReason names, a custom element or other
-// shadow host, or SVG content with text of its own.
+// CSS says (isOpaque): it has a natureReason.
 func opaqueByNature(el *htt.HTMLElementNode, svg bool) bool {
-	tag := strings.ToLower(el.TagName)
-	return opaqueTagReason(tag) != ReasonNone || strings.Contains(tag, "-") || isShadowHost(el) || svg && hasText(el)
+	return natureReason(el, svg) != ReasonNone
 }
 
 // opaqueReason is why el, which isOpaque, is written as it is: what it is
@@ -1925,7 +1923,7 @@ func (w *siteWalk) walk(nodes []htt.Node, ctx siteContext) {
 			switch {
 			case rawTextTags[tag]:
 				inner.verbatim, inner.why = true, ReasonCalledFromRawText
-			case opaqueTagReason(tag) != ReasonNone || strings.Contains(tag, "-") || isShadowHost(n) || inner.svg && hasText(n):
+			case opaqueByNature(n, inner.svg):
 				inner.floor, inner.why = analysis.WhiteSpaceUnknown, ReasonCalledWhereKept
 			}
 			w.walk(n.Children, inner)
