@@ -102,7 +102,11 @@ func (f *formatter) format(src string, base lex.Pos, list *htt.ListNode, dir *di
 		return f.actionsOnly(src, base, list, dir)
 	}
 	trees := []*htt.Tree{{Root: list}}
-	styles := analysis.ComputeWhitespace(trees, f.whitespace)
+	styles, unknown := analysis.ComputeWhitespaceCauses(trees, f.whitespace)
+	why := make(causes, len(unknown))
+	for el, cause := range unknown {
+		why[el] = blame{reason: reasonOf(cause), at: noPlace}
+	}
 	sites := f.callSiteTrees(list, styles)
 	// With a template of the package unreadable, call sites may be
 	// missing: every body's root mode is unknown.
@@ -112,11 +116,11 @@ func (f *formatter) format(src string, base lex.Pos, list *htt.ListNode, dir *di
 	}
 	callSiteModes(sites, styles, floor)
 	moved := analysis.WhiteSpaceMovedMatcher(trees, f.whitespace)
-	if unsureMisnested(list, styles, moved) {
+	if _, asIs := unsureMisnested(list, styles, moved, why); asIs {
 		return f.actionsOnly(src, base, list, dir)
 	}
-	unsureReopened(list, styles, moved)
-	if unsureParsedElsewhere(list, styles, f.whitespace.Context, moved) {
+	unsureReopened(list, styles, moved, why)
+	if _, asIs := unsureParsedElsewhere(list, styles, f.whitespace.Context, moved, why); asIs {
 		return f.actionsOnly(src, base, list, dir)
 	}
 	// The elements made unsure may hold call sites.

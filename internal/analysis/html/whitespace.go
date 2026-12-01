@@ -127,11 +127,49 @@ type Whitespaces map[*htt.HTMLElementNode]Whitespace
 // descendant whatever its own CSS says. Define and block bodies inherit
 // collapse.
 func ComputeWhitespace(trees []*htt.Tree, options WhitespaceOptions) Whitespaces {
+	styles, _ := ComputeWhitespaceCauses(trees, options)
+	return styles
+}
+
+// UnknownCause is why an element's white-space is unknown. It is kept
+// apart from Whitespace so that value, which tests compare as a pair,
+// does not change.
+type UnknownCause uint8
+
+const (
+	// CauseNone is no cause: the element's white-space is known.
+	CauseNone UnknownCause = iota
+	// CauseSheetsUnread is a rule that applies to any element: a
+	// stylesheet that was not loaded (MissingSheets), CSS that does not
+	// parse, or an @import that is not resolved.
+	CauseSheetsUnread
+	// CauseRuleMayMatch is a rule that may match and sets white-space: a
+	// class that is an action, @media, @layer, a rule in a template
+	// branch. More than one white-space may win.
+	CauseRuleMayMatch
+	// CauseStyleMayChange is an action in the style attribute, in an
+	// attribute name or in attribute position, which may write the style.
+	CauseStyleMayChange
+	// CauseNoPackage is a class or id when the author CSS is not known to
+	// be all of it (no Go package embeds the file).
+	CauseNoPackage
+)
+
+// Causes maps the elements whose white-space is unknown to why. An
+// element whose white-space is known has no entry.
+type Causes map[*htt.HTMLElementNode]UnknownCause
+
+// ComputeWhitespaceCauses is ComputeWhitespace and also says why each
+// element whose white-space is unknown is. An element with more than one
+// cause has the first of this order: the parent's (white-space is
+// inherited), its attributes', an unread stylesheet, then a rule that may
+// match.
+func ComputeWhitespaceCauses(trees []*htt.Tree, options WhitespaceOptions) (Whitespaces, Causes) {
 	return computeWhitespace(trees, options, authorRules(trees, options))
 }
 
-// computeWhitespace is ComputeWhitespace with the author rules given.
-func computeWhitespace(trees []*htt.Tree, options WhitespaceOptions, author []cssRule) Whitespaces {
+// computeWhitespace is ComputeWhitespaceCauses with the author rules given.
+func computeWhitespace(trees []*htt.Tree, options WhitespaceOptions, author []cssRule) (Whitespaces, Causes) {
 	c := cascade{rules: sheetCSS{css: cssText{text: uaCSS}}.rules(false, 0, nil)}
 	c.rules = append(c.rules, author...)
 	c.authorVisible = options.AuthorCSSKnown
@@ -142,11 +180,11 @@ func computeWhitespace(trees []*htt.Tree, options WhitespaceOptions, author []cs
 	c.regionCalls = make(map[htt.Node]bool)
 	c.fileHas = make(map[htt.Node]map[string]bool)
 	c.implied = make(map[string]*htt.HTMLElementNode)
-	out := make(Whitespaces)
+	out := computed{styles: make(Whitespaces), causes: make(Causes)}
 	for _, root := range templateRoots(trees) {
-		c.walk(root, WhiteSpaceCollapse, out)
+		c.walk(root, WhiteSpaceCollapse, CauseNone, out)
 	}
-	return out
+	return out.styles, out.causes
 }
 
 // authorRules returns the display and white-space rules of the author
@@ -238,7 +276,8 @@ func WhiteSpaceMovedMatcher(trees []*htt.Tree, options WhitespaceOptions) MovedM
 		}
 	}
 	m.baseline = sync.OnceValue(func() Whitespaces {
-		return computeWhitespace(trees, options, others)
+		styles, _ := computeWhitespace(trees, options, others)
+		return styles
 	})
 	return m
 }
@@ -541,33 +580,46 @@ type cascade struct {
 	implied     map[string]*htt.HTMLElementNode
 }
 
-func (c *cascade) walk(n htt.Node, parent WhiteSpace, out Whitespaces) {
+// computed is what walk records: the white-space of each element, and why
+// the unknown ones are.
+type computed struct {
+	styles Whitespaces
+	causes Causes
+}
+
+// walk classifies n and what is below it. parent is the white-space of the
+// element above n, and why is its cause when that is unknown: an element
+// inherits unknown white-space and the reason for it.
+func (c *cascade) walk(n htt.Node, parent WhiteSpace, why UnknownCause, out computed) {
 	switch n := n.(type) {
 	case *htt.HTMLElementNode:
-		ws := c.classify(n, parent)
-		out[n] = ws
-		c.walkEach(n.Children, ws.WhiteSpace, out)
+		ws, cause := c.classify(n, parent, why)
+		out.styles[n] = ws
+		if cause != CauseNone {
+			out.causes[n] = cause
+		}
+		c.walkEach(n.Children, ws.WhiteSpace, cause, out)
 	case *htt.HTMLDocumentFragmentNode:
-		c.walkEach(n.Children, parent, out)
+		c.walkEach(n.Children, parent, why, out)
 	case *htt.ListNode:
 		if n != nil {
-			c.walkEach(n.Nodes, parent, out)
+			c.walkEach(n.Nodes, parent, why, out)
 		}
 	case *htt.IfNode:
-		c.walk(n.List, parent, out)
-		c.walk(n.ElseList, parent, out)
+		c.walk(n.List, parent, why, out)
+		c.walk(n.ElseList, parent, why, out)
 	case *htt.RangeNode:
-		c.walk(n.List, parent, out)
-		c.walk(n.ElseList, parent, out)
+		c.walk(n.List, parent, why, out)
+		c.walk(n.ElseList, parent, why, out)
 	case *htt.WithNode:
-		c.walk(n.List, parent, out)
-		c.walk(n.ElseList, parent, out)
+		c.walk(n.List, parent, why, out)
+		c.walk(n.ElseList, parent, why, out)
 	}
 }
 
-func (c *cascade) walkEach(nodes []htt.Node, parent WhiteSpace, out Whitespaces) {
+func (c *cascade) walkEach(nodes []htt.Node, parent WhiteSpace, why UnknownCause, out computed) {
 	for _, n := range nodes {
-		c.walk(n, parent, out)
+		c.walk(n, parent, why, out)
 	}
 }
 
@@ -585,25 +637,41 @@ var replacedElements = map[string]bool{
 	"canvas": true, "input": true, "select": true, "textarea": true, "meter": true, "progress": true,
 }
 
-func (c *cascade) classify(el *htt.HTMLElementNode, parent WhiteSpace) Whitespace {
+// classify returns the Whitespace of el, whose parent has the white-space
+// parent and, when that is unknown, the cause parentCause; and, when el's
+// white-space is unknown, the first of its causes (ComputeWhitespaceCauses).
+func (c *cascade) classify(el *htt.HTMLElementNode, parent WhiteSpace, parentCause UnknownCause) (Whitespace, UnknownCause) {
 	tag := strings.ToLower(el.TagName)
-	attribute, opaque := c.attributes(el)
+	attribute, attrCause := c.attributes(el)
 	ws := Whitespace{Display: DisplayUnknown, WhiteSpace: WhiteSpaceUnknown}
-	var spaces []WhiteSpace
-	if !opaque {
+	var (
+		spaces []WhiteSpace
+		unread bool
+	)
+	if attrCause == CauseNone {
 		var displays []Display
-		displays, spaces = c.candidates(el, attribute)
+		displays, spaces, unread = c.candidates(el, attribute)
 		ws.Display = oneDisplay(displays, replacedElements[tag])
 	}
 	switch {
 	case parent == WhiteSpacePreserve || parent == WhiteSpaceUnknown:
 		ws.WhiteSpace = parent
+		return ws, parentCause
 	case rawTextElements[tag]:
 		ws.WhiteSpace = WhiteSpacePreserve
-	case !opaque:
+	case attrCause == CauseNone:
 		ws.WhiteSpace = oneWhiteSpace(spaces, parent)
 	}
-	return ws
+	if ws.WhiteSpace != WhiteSpaceUnknown {
+		return ws, CauseNone
+	}
+	switch {
+	case attrCause != CauseNone:
+		return ws, attrCause
+	case unread:
+		return ws, CauseSheetsUnread
+	}
+	return ws, CauseRuleMayMatch
 }
 
 func oneDisplay(candidates []Display, replaced bool) Display {
@@ -634,8 +702,9 @@ func oneWhiteSpace(candidates []WhiteSpace, parent WhiteSpace) WhiteSpace {
 	return result
 }
 
-// attributes returns the declarations of el's style attribute, and reports
-// whether el is opaque: its attributes may change its style in ways the
+// attributes returns the declarations of el's style attribute, and, when el
+// is opaque, why (CauseStyleMayChange, or CauseNoPackage for a class or
+// id): its attributes may change its style in ways the
 // cascade cannot follow. That is a style attribute holding an action, an
 // attribute whose name is an action, or an action in attribute position
 // (which may write a style attribute), or a class or id when the author
@@ -645,12 +714,15 @@ func oneWhiteSpace(candidates []WhiteSpace, parent WhiteSpace) WhiteSpace {
 // could match, so it makes white-space unknown only when a rule
 // declaring white-space (or all) has such a selector, and a class no
 // white-space-declaring rule can match is harmless.
-func (c *cascade) attributes(el *htt.HTMLElementNode) ([]cssDeclaration, bool) {
+func (c *cascade) attributes(el *htt.HTMLElementNode) ([]cssDeclaration, UnknownCause) {
 	style, named, opaque := scanAttributes(el)
-	if opaque || (named && !c.authorVisible) {
-		return nil, true
+	switch {
+	case opaque:
+		return nil, CauseStyleMayChange
+	case named && !c.authorVisible:
+		return nil, CauseNoPackage
 	}
-	return style, false
+	return style, CauseNone
 }
 
 // scanAttributes reads the attributes of el for attributes: the declarations
@@ -845,8 +917,10 @@ func within(s span, spans []span) bool {
 
 // candidates returns the display and white-space values el may take: the
 // winner of the rules that certainly apply, then the values of the rules
-// that may apply and could beat it.
-func (c *cascade) candidates(el *htt.HTMLElementNode, attribute []cssDeclaration) ([]Display, []WhiteSpace) {
+// that may apply and could beat it. unread reports that a white-space
+// declaration came from a rule that applies to any element (an unread
+// sheet), which makes the white-space unknown.
+func (c *cascade) candidates(el *htt.HTMLElementNode, attribute []cssDeclaration) (displays []Display, spaces []WhiteSpace, unread bool) {
 	var applied [propertyCount][]application
 	add := func(d cssDeclaration, r rank, certain bool) {
 		applied[d.property] = append(applied[d.property], application{rank: r, certain: certain, value: d.value})
@@ -855,6 +929,7 @@ func (c *cascade) candidates(el *htt.HTMLElementNode, attribute []cssDeclaration
 		if rule.anyElement {
 			for _, d := range rule.declarations {
 				add(d, rule.rank(d, Specificity{}), false)
+				unread = unread || d.property == propertyWhiteSpace
 			}
 			continue
 		}
@@ -874,10 +949,6 @@ func (c *cascade) candidates(el *htt.HTMLElementNode, attribute []cssDeclaration
 	for _, d := range attribute {
 		add(d, rank{level: cascadeLevel(true, d.important), attribute: true, order: d.order}, true)
 	}
-	var (
-		displays []Display
-		spaces   []WhiteSpace
-	)
 	for _, v := range cascadeValues(applied[propertyDisplay], uint8(DisplayInline)) {
 		displays = append(displays, Display(v))
 	}
@@ -899,7 +970,7 @@ func (c *cascade) candidates(el *htt.HTMLElementNode, attribute []cssDeclaration
 	for _, v := range cascadeValues(applied[propertyWhiteSpace], uint8(whiteSpaceInherit)) {
 		spaces = append(spaces, WhiteSpace(v))
 	}
-	return displays, spaces
+	return displays, spaces, unread
 }
 
 // application is a declaration that applies, or may apply, to an element.

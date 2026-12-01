@@ -535,15 +535,6 @@ func whiteSpaceOf(styles analysis.Whitespaces, el *htt.HTMLElementNode) analysis
 	return analysis.WhiteSpaceUnknown
 }
 
-// unsure sets the white-space of el to unknown, so the classifier writes
-// it as it is.
-func unsure(styles analysis.Whitespaces, el *htt.HTMLElementNode) {
-	if ws, ok := styles[el]; ok {
-		ws.WhiteSpace = analysis.WhiteSpaceUnknown
-		styles[el] = ws
-	}
-}
-
 // unsureParsedElsewhere applies parsedElsewhere: an element whose runs the
 // browser may own by a white-space other than its own is unsure (spec §2:
 // when the candidate owners differ, the most-preserving one wins; unknown
@@ -563,38 +554,40 @@ func unsure(styles analysis.Whitespaces, el *htt.HTMLElementNode) {
 // When text in a head implies the body (parsedElsewhere) and the body does
 // not certainly collapse white space (a body element whose white-space is
 // not collapse, or none in root, whose implied body's is not known),
-// unsureParsedElsewhere returns asIs: the runs from that text through the
-// head's end and the head/body boundary are the body's, and the whole
-// tree is written as it is.
-func unsureParsedElsewhere(root *htt.ListNode, styles analysis.Whitespaces, context []*htt.Tree, moved analysis.MovedMatcher) (asIs bool) {
+// unsureParsedElsewhere returns true, and ReasonHeadText: the runs from
+// that text through the head's end and the head/body boundary are the
+// body's, and the whole tree is written as it is. Each element it makes
+// unsure is recorded in why as misnested.
+func unsureParsedElsewhere(root *htt.ListNode, styles analysis.Whitespaces, context []*htt.Tree, moved analysis.MovedMatcher, why causes) (blame, bool) {
 	misplaced, impliesBody := parsedElsewhere(root, styles, context)
 	if impliesBody && !bodiesCollapse(root, styles) {
-		return true
+		return blame{reason: ReasonHeadText, at: noPlace}, true
 	}
+	misnested := blame{reason: ReasonMisnested, at: noPlace}
 	for _, m := range misplaced {
 		var els []*htt.HTMLElementNode
 		if !m.text {
 			els = []*htt.HTMLElementNode{m.el}
 		}
 		if moved.MayChange(els, whiteSpaceOf(styles, m.owner)) {
-			unsure(styles, m.el)
+			why.unsure(styles, m.el, misnested)
 			if m.owner != nil {
-				unsure(styles, m.owner)
+				why.unsure(styles, m.owner, misnested)
 				continue
 			}
 			items, _ := splitChildren(m.top)
 			for _, item := range items {
 				if el, ok := item.(*htt.HTMLElementNode); ok {
-					unsure(styles, el)
+					why.unsure(styles, el, misnested)
 				}
 			}
 			continue
 		}
 		if whiteSpaceOf(styles, m.el) != whiteSpaceOf(styles, m.owner) {
-			unsure(styles, m.el)
+			why.unsure(styles, m.el, misnested)
 		}
 	}
-	return false
+	return blame{}, false
 }
 
 // bodiesCollapse reports whether root holds a body element and every one
@@ -952,8 +945,21 @@ var repairedTags = map[string]bool{
 // the template tree: when a white-space rule may match a group's elements
 // (the flagged element included) differently in the browser's tree
 // (moved.MayMatch), the whole group is unsure whatever its white-space.
-func unsureMisnested(root *htt.ListNode, styles analysis.Whitespaces, moved analysis.MovedMatcher) (asIs bool) {
+func unsureMisnested(root *htt.ListNode, styles analysis.Whitespaces, moved analysis.MovedMatcher, why causes) (blame, bool) {
 	tree := &htt.Tree{Root: root}
+	// asIs is set when the whole tree is written as it is, and wholeWhy is
+	// the first reason that came to it.
+	var (
+		asIs     bool
+		wholeWhy blame
+	)
+	wholeBecause := func(b blame) {
+		if !asIs {
+			asIs, wholeWhy = true, b
+		}
+	}
+	misnested := blame{reason: ReasonMisnested, at: noPlace}
+	unreadBlame := blame{reason: ReasonUnreadTag, at: noPlace}
 	flagged := make(map[lex.Pos]bool)
 	for _, d := range analysis.CheckStructure(tree) {
 		flagged[d.Pos] = true
@@ -963,7 +969,7 @@ func unsureMisnested(root *htt.ListNode, styles analysis.Whitespaces, moved anal
 	closes := make(map[*htt.HTMLElementNode]*htt.HTMLElementNode)
 	// asWritten are the tables a nested table closes early: the parser
 	// drops the table parts that follow, so the whole table is opaque.
-	var asWritten []*htt.HTMLElementNode
+	var asWritten []blamed
 	// unreadStarts hold a start tag the parser read as text: the
 	// browser holds open an element the template tree does not have.
 	unreadStarts := make(map[*htt.TextNode]bool)
@@ -984,16 +990,16 @@ func unsureMisnested(root *htt.ListNode, styles analysis.Whitespaces, moved anal
 					// What follows is its content to an ancestor
 					// whose end tag pops it.
 					if whole, parent := unreadPreformattedReach(path); whole {
-						asIs = true
+						wholeBecause(unreadBlame)
 					} else {
-						asWritten = append(asWritten, parent)
+						asWritten = append(asWritten, blamed{parent, unreadBlame})
 					}
 				}
 			}
 			if parent := nearestElement(path); parent != nil {
 				flagged[parent.Start()] = true
 				if kind == unreadTag {
-					asWritten = append(asWritten, parent)
+					asWritten = append(asWritten, blamed{parent, unreadBlame})
 				}
 			}
 			return
@@ -1020,9 +1026,9 @@ func unsureMisnested(root *htt.ListNode, styles analysis.Whitespaces, moved anal
 				// el's preformatted content.
 				parent := elementAbove(path[:k])
 				if parent == nil {
-					asIs = true
+					wholeBecause(misnested)
 				} else {
-					asWritten = append(asWritten, parent)
+					asWritten = append(asWritten, blamed{parent, misnested})
 				}
 			}
 		}
@@ -1030,22 +1036,22 @@ func unsureMisnested(root *htt.ListNode, styles analysis.Whitespaces, moved anal
 			// An end tag that does not pop el leaves its
 			// preformatted content running past it.
 			if whole, parent := preformattedReach(path); whole {
-				asIs = true
+				wholeBecause(misnested)
 			} else if parent != nil {
-				asWritten = append(asWritten, parent)
+				asWritten = append(asWritten, blamed{parent, misnested})
 			}
 		}
 		if closed := closesTable(el, path); closed != nil {
 			flagged[el.Start()] = true
 			closes[el] = closed
-			asWritten = append(asWritten, closed)
+			asWritten = append(asWritten, blamed{closed, misnested})
 		}
 	})
 	if asIs {
-		return true
+		return wholeWhy, true
 	}
 	if len(flagged) == 0 && len(unreadStarts) == 0 {
-		return false
+		return blame{}, false
 	}
 	type reach struct {
 		stop  htt.Node // the node the reach ends at; nil is the tree root
@@ -1060,8 +1066,8 @@ func unsureMisnested(root *htt.ListNode, styles analysis.Whitespaces, moved anal
 	)
 	// mark starts a group with the ancestors of a flagged element (or of
 	// a start tag read as text) up to the node the marking stops at.
-	mark := func(path []htt.Node, closed *htt.HTMLElementNode) (*ownerGroup, htt.Node) {
-		g := new(ownerGroup)
+	mark := func(path []htt.Node, closed *htt.HTMLElementNode, cause blame) (*ownerGroup, htt.Node) {
+		g := &ownerGroup{cause: cause}
 		groups = append(groups, g)
 		stop := markMisnestedAncestors(&g.members, path, closed, styles, flagged)
 		g.add(stop)
@@ -1072,7 +1078,7 @@ func unsureMisnested(root *htt.ListNode, styles analysis.Whitespaces, moved anal
 			if parent := nearestElement(path); parent != nil && parent.Closed && endTagPops[strings.ToLower(parent.TagName)] && !hasUnreadSpecialTag(text.Text) {
 				return // the parent's end tag closes it; the parent is as written
 			}
-			g, stop := mark(path, nil)
+			g, stop := mark(path, nil, unreadBlame)
 			held = append(held, reach{stop, g})
 			return
 		}
@@ -1090,7 +1096,7 @@ func unsureMisnested(root *htt.ListNode, styles analysis.Whitespaces, moved anal
 		}
 		// el's own content stays el's; its ancestors' may move. el
 		// itself may be matched differently where the browser puts it.
-		g, stop := mark(path, closes[el])
+		g, stop := mark(path, closes[el], misnested)
 		g.moved = append(g.moved, el)
 		if heldOpen(el, path) || closesP[el] && !el.Closed {
 			// What follows el in its reach may be el's content.
@@ -1099,12 +1105,12 @@ func unsureMisnested(root *htt.ListNode, styles analysis.Whitespaces, moved anal
 		}
 	})
 	for _, g := range groups {
-		g.settle(styles, moved)
+		g.settle(styles, moved, why)
 	}
-	for _, el := range asWritten {
-		unsure(styles, el)
+	for _, w := range asWritten {
+		why.unsure(styles, w.el, w.b)
 	}
-	return false
+	return blame{}, false
 }
 
 // endTagPops name the elements whose end tag pops every element opened
@@ -1154,6 +1160,15 @@ type ownerGroup struct {
 	// moved are elements the browser builds elsewhere whose own runs
 	// stay theirs: they count for the selectors, not the white-space.
 	moved []*htt.HTMLElementNode
+	// cause is why the group's elements are unsure when settle makes
+	// them so.
+	cause blame
+}
+
+// blamed is an element the formatter writes as it is, and why.
+type blamed struct {
+	el *htt.HTMLElementNode
+	b  blame
 }
 
 // add puts n, where a marking stopped, in g: an element as a member, any
@@ -1172,10 +1187,10 @@ func (g *ownerGroup) add(n htt.Node) {
 // element whose white-space differs from the one the template tree
 // gives it. When a white-space rule may match the members or moved
 // elements differently in the browser's tree, all of them are unsure.
-func (g *ownerGroup) settle(styles analysis.Whitespaces, moved analysis.MovedMatcher) {
+func (g *ownerGroup) settle(styles analysis.Whitespaces, moved analysis.MovedMatcher, why causes) {
 	if all := slices.Concat(g.members, g.moved); moved.MayMatch(all) {
 		for _, el := range all {
-			unsure(styles, el)
+			why.unsure(styles, el, g.cause)
 		}
 		return
 	}
@@ -1190,7 +1205,7 @@ func (g *ownerGroup) settle(styles analysis.Whitespaces, moved analysis.MovedMat
 		return
 	}
 	for _, el := range g.members {
-		unsure(styles, el)
+		why.unsure(styles, el, g.cause)
 	}
 }
 
@@ -1298,25 +1313,29 @@ var formattingMarkers = map[string]bool{"td": true, "th": true, "caption": true,
 // its reach differently in the browser's tree (moved.MayMatch: the clone
 // is matched where the browser puts it, and the elements after it get a
 // new ancestor), every element in the reach is unsure.
-func unsureReopened(root *htt.ListNode, styles analysis.Whitespaces, moved analysis.MovedMatcher) {
+func unsureReopened(root *htt.ListNode, styles analysis.Whitespaces, moved analysis.MovedMatcher, why causes) {
 	tree := &htt.Tree{Root: root}
 	type reopened struct {
 		stop     htt.Node // where its reach ends; nil is the root
 		mode     analysis.WhiteSpace
 		elements []*htt.HTMLElementNode // the formatting element (if any) and its reach
+		cause    blame                  // why its reach is unsure
 	}
 	var (
 		reaches []*reopened // per unclosed formatting element
-		marked  []*htt.HTMLElementNode
+		marked  []blamed
 	)
 	mark := func(r *reopened, el *htt.HTMLElementNode) {
 		r.elements = append(r.elements, el)
 		if whiteSpaceOf(styles, el) != r.mode {
-			marked = append(marked, el)
+			marked = append(marked, blamed{el, r.cause})
 		}
 	}
 	htt.WalkPath(tree, func(_ *htt.Tree, path []htt.Node, n htt.Node) {
-		var mode analysis.WhiteSpace
+		var (
+			mode  analysis.WhiteSpace
+			cause = blame{reason: ReasonMisnested, at: noPlace}
+		)
 		switch n := n.(type) {
 		case *htt.TextNode:
 			// A formatting start tag the parser read as text (<a/x>)
@@ -1325,6 +1344,7 @@ func unsureReopened(root *htt.ListNode, styles analysis.Whitespaces, moved analy
 				return
 			}
 			mode = analysis.WhiteSpaceUnknown
+			cause.reason = ReasonUnreadTag
 		case *htt.HTMLElementNode:
 			for _, r := range reaches {
 				if r.stop == nil || slices.Contains(path, r.stop) {
@@ -1339,7 +1359,7 @@ func unsureReopened(root *htt.ListNode, styles analysis.Whitespaces, moved analy
 			return
 		}
 		stop := reachOf(path)
-		r := &reopened{stop: stop, mode: mode}
+		r := &reopened{stop: stop, mode: mode, cause: cause}
 		reaches = append(reaches, r)
 		for i := len(path) - 1; i >= 0 && path[i] != stop; i-- {
 			if p, ok := path[i].(*htt.HTMLElementNode); ok {
@@ -1352,11 +1372,13 @@ func unsureReopened(root *htt.ListNode, styles analysis.Whitespaces, moved analy
 	})
 	for _, r := range reaches {
 		if moved.MayMatch(r.elements) {
-			marked = append(marked, r.elements...)
+			for _, el := range r.elements {
+				marked = append(marked, blamed{el, r.cause})
+			}
 		}
 	}
-	for _, el := range marked {
-		unsure(styles, el)
+	for _, m := range marked {
+		why.unsure(styles, m.el, m.b)
 	}
 }
 
