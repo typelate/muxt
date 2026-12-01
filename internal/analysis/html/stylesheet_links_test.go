@@ -159,8 +159,12 @@ func TestResolvedStylesheetsWhitespace(t *testing.T) {
 // TestResolveStylesheetsUnread names each sheet that could not be read, once,
 // at the first link or import that names it.
 func TestResolveStylesheetsUnread(t *testing.T) {
-	assets := []StaticAssets{{Prefix: "/static/", PathMethod: "ReadStatic", Files: fstest.MapFS{
-		"parts/b.css": &fstest.MapFile{Data: []byte(`p{}`)},
+	file := func(text string) *fstest.MapFile { return &fstest.MapFile{Data: []byte(text)} }
+	assets := []StaticAssets{{Prefix: "/static/", PathMethod: "ReadStatic", Directory: "web/static", Files: fstest.MapFS{
+		"parts/b.css": file(`p{}`),
+		"app.css":     file("p{}\n@import \"gone.css\";"),
+		"again.css":   file("@import \"gone.css\";"),
+		"cdn.css":     file(`@import url(https://cdn.example/a.css);`),
 	}}}
 	at := func(line, column int) diagnostic.Place {
 		return diagnostic.Place{File: "t.gohtml", Line: line, Column: column}
@@ -170,6 +174,36 @@ func TestResolveStylesheetsUnread(t *testing.T) {
 		source string
 		want   []UnreadSheet
 	}{
+		{
+			name:   "a missing import in a style element",
+			source: "<style>\n  @import \"/static/nope.css\";</style>",
+			want:   []UnreadSheet{{Reference: "/static/nope.css", Place: at(2, 3), Served: true}},
+		},
+		{
+			name:   "an import of another site in a style element",
+			source: "<style>@import url(https://cdn.example/a.css);</style>",
+			want:   []UnreadSheet{{Reference: "https://cdn.example/a.css", Place: at(1, 8)}},
+		},
+		{
+			name:   "a dynamic import in a style element",
+			source: `<style>@import "{{.CSS}}";</style>`,
+			want:   []UnreadSheet{{Reference: `@import "{{...}}";`, Place: at(1, 8)}},
+		},
+		{
+			name:   "a missing import in a sheet is placed in the sheet",
+			source: `<link rel="stylesheet" href="/static/app.css">`,
+			want:   []UnreadSheet{{Reference: "/static/gone.css", Place: diagnostic.Place{File: "web/static/app.css", Line: 2, Column: 1}, Served: true}},
+		},
+		{
+			name:   "an import of another site in a sheet is placed in the sheet",
+			source: `<link rel="stylesheet" href="/static/cdn.css">`,
+			want:   []UnreadSheet{{Reference: "https://cdn.example/a.css", Place: diagnostic.Place{File: "web/static/cdn.css", Line: 1, Column: 1}}},
+		},
+		{
+			name:   "a missing import named by two sheets is placed in the first",
+			source: `<link rel="stylesheet" href="/static/app.css"><link rel="stylesheet" href="/static/again.css">`,
+			want:   []UnreadSheet{{Reference: "/static/gone.css", Place: diagnostic.Place{File: "web/static/app.css", Line: 2, Column: 1}, Served: true}},
+		},
 		{
 			name:   "another site",
 			source: "<p>\n  <link rel=\"stylesheet\" href=\"https://cdn.example/a.css\">",

@@ -7,6 +7,7 @@ import (
 	"html"
 	"io/fs"
 	"net/url"
+	"path/filepath"
 	"strings"
 
 	"github.com/typelate/htt"
@@ -21,6 +22,9 @@ type StaticAssets struct {
 	Prefix     string // "/static/"
 	PathMethod string // "ReadStatic": {{.Path.ReadStatic}} and {{$.Path.ReadStatic}} print Prefix
 	Files      fs.FS  // the name looked up is the URL path after Prefix
+	// Directory is where Files is on disk. It names a sheet's file in the
+	// place of an unread import; empty, the sheet's URL path does.
+	Directory string
 }
 
 // ResolveStylesheets loads the stylesheets trees link to, and those the
@@ -64,7 +68,7 @@ func ResolveStylesheets(trees []*htt.Tree, assets []StaticAssets) (sheets []Styl
 				r.link(placeAt(tree, el.Start()), el, optionalPlace(path))
 			case "style":
 				if len(el.Children) > 0 {
-					r.imports(templateCSS(el.Children), "/", optionalPlace(path) || conditionalMedia(el))
+					r.imports(templateCSS(el.Children), templateSource(tree), "/", optionalPlace(path) || conditionalMedia(el))
 				}
 			}
 		})
@@ -254,7 +258,7 @@ func (r *stylesheetResolver) load(ref, base string, conditional bool, at diagnos
 	if i, ok := r.loaded[urlPath]; ok {
 		if i >= 0 && r.sheets[i].Conditional && !conditional {
 			r.sheets[i].Conditional = false
-			r.imports(cssText{text: r.sheets[i].Text}, urlPath, false)
+			r.imports(cssText{text: r.sheets[i].Text}, r.sheetSource(urlPath, r.sheets[i].Text), urlPath, false)
 		}
 		return
 	}
@@ -277,7 +281,7 @@ func (r *stylesheetResolver) load(ref, base string, conditional bool, at diagnos
 	}
 	r.loaded[urlPath] = len(r.sheets)
 	r.sheets = append(r.sheets, Stylesheet{Filename: urlPath, Text: text, Conditional: conditional})
-	r.imports(cssText{text: text}, urlPath, conditional)
+	r.imports(cssText{text: text}, r.sheetSource(urlPath, text), urlPath, conditional)
 }
 
 // sheetOutcome says why a sheet was or was not read from a route.
@@ -336,7 +340,7 @@ func (r *stylesheetResolver) read(urlPath string) (string, sheetOutcome, error) 
 
 // imports loads the sheets css imports; base is the URL of its sheet, and
 // conditional reports that the sheet may not apply.
-func (r *stylesheetResolver) imports(css cssText, base string, conditional bool) {
+func (r *stylesheetResolver) imports(css cssText, from styleSource, base string, conditional bool) {
 	sheet, ok := parseStylesheet(css)
 	if !ok {
 		return // ComputeWhitespace makes a sheet that does not parse unknown
@@ -346,13 +350,47 @@ func (r *stylesheetResolver) imports(css cssText, base string, conditional bool)
 		if !ok || !strings.EqualFold(rule.Name, "import") {
 			continue
 		}
+		var at diagnostic.Place
+		var written string
+		if rule.Loc != nil {
+			p := from.position(css.pos(rule.Loc.Start.Offset))
+			at = diagnostic.Place{File: p.Filename, Line: p.Line, Column: p.Column}
+			written = css.written(rule.Loc.Start.Offset, rule.Loc.End.Offset)
+		}
 		target, condition := atImport(rule)
 		if target == "" || (rule.Loc != nil && css.dynamic(rule.Loc.Start.Offset, rule.Loc.End.Offset)) {
-			r.missing = true
+			r.unreadSheet(UnreadSheet{Reference: cmp.Or(written, "@import"), Place: at})
 			continue
 		}
-		r.load(target, base, conditional || isCondition(condition), diagnostic.Place{})
+		r.load(target, base, conditional || isCondition(condition), at)
 	}
+}
+
+// sheetSource is where the sheet at urlPath, whose text is text, is: its
+// file under its route's Directory, or its URL path without one.
+func (r *stylesheetResolver) sheetSource(urlPath, text string) styleSource {
+	filename := urlPath
+	if route := r.route(urlPath); route != nil && route.Directory != "" {
+		filename = filepath.Join(route.Directory, filepath.FromSlash(strings.TrimPrefix(urlPath, route.Prefix)))
+	}
+	return styleSource{filename: filename, text: text}
+}
+
+// written is the text of c from start to end, on one line, with each
+// template action shown as {{...}}.
+func (c cssText) written(start, end int) string {
+	var sb strings.Builder
+	pos := start
+	for _, g := range c.gaps {
+		if g.end <= pos || g.start >= end {
+			continue
+		}
+		sb.WriteString(c.text[pos:max(g.start, pos)])
+		sb.WriteString("{{...}}")
+		pos = min(g.end, end)
+	}
+	sb.WriteString(c.text[pos:end])
+	return strings.Join(strings.Fields(sb.String()), " ")
 }
 
 // atImportTarget returns the URL an @import rule names, or "".
