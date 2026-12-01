@@ -126,7 +126,7 @@ func (f *formatter) format(src string, base lex.Pos, list *htt.ListNode, dir *di
 	// The elements made unsure may hold call sites.
 	modes := callSiteModes(sites, styles, floor, why)
 	verbatimDefines(list, modes, bodies)
-	e := newEmitter(src, base, list, f.leftDelim, f.rightDelim, classifyModes(list, styles, modes), bodies, dir, f.nameRule())
+	e := newEmitter(src, base, list, f.leftDelim, f.rightDelim, classifyModes(list, styles, modes, why), bodies, dir, f.nameRule())
 	e.edits = f.testEdits
 	f.renames = e.renames
 	out, err := e.emit(list)

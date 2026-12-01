@@ -76,16 +76,18 @@ func opaqueTagReason(tag string) Reason {
 // every run is preserved. Define and block bodies collapse at their top
 // level; classifyModes gives them their call sites' modes.
 func classify(root *htt.ListNode, styles analysis.Whitespaces) classes {
-	return classifyModes(root, styles, nil)
+	return classifyModes(root, styles, nil, nil)
 }
 
 // classifyModes is classify with the top level of each define and block
 // body in the mode modes holds for its name (callSiteModes), collapse
-// for a name it lacks.
-func classifyModes(root *htt.ListNode, styles analysis.Whitespaces, modes map[string]rootMode) classes {
+// for a name it lacks, and with why, what the formatter recorded as the
+// reason of each element whose white-space is unknown.
+func classifyModes(root *htt.ListNode, styles analysis.Whitespaces, modes map[string]rootMode, why causes) classes {
 	c := &classifier{
 		styles: styles,
 		modes:  modes,
+		causes: why,
 		out: classes{
 			gaps:   make(map[gapKey]gap),
 			runs:   make(map[*htt.TextNode][]gap),
@@ -157,6 +159,7 @@ type childList struct {
 type classifier struct {
 	styles   analysis.Whitespaces
 	modes    map[string]rootMode // define and block bodies' root modes
+	causes   causes              // why an element's white-space is unknown; nil for none
 	order    []*childList
 	elements bool // the tree has an HTML element
 	out      classes
