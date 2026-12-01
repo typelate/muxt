@@ -1,0 +1,38 @@
+package cli
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/typelate/muxt/internal/header"
+)
+
+// staticAssetsModule writes a module whose package embeds *.gohtml and
+// serves assets/ at /static/, with assets/app.css in it, and returns its
+// directory.
+func staticAssetsModule(t *testing.T) string {
+	t.Helper()
+	wd := t.TempDir()
+	writeTestFile(t, wd, "go.mod", "module example.com/m\n\ngo 1.22\n")
+	writeTestFile(t, wd, "t.go", "package m\n\nimport \"embed\"\n\n//go:embed *.gohtml\nvar f embed.FS\n")
+	require.NoError(t, os.Mkdir(filepath.Join(wd, "assets"), 0o755))
+	writeTestFile(t, wd, filepath.Join("assets", "app.css"), ".code{white-space:pre}\n")
+	writeTestFile(t, wd, "template_routes.go", header.Format([]string{"--input-static-assets-directory=assets", "--output-static-assets-path=/static"}, "v1")+"package m\n")
+	return wd
+}
+
+// TestFormatSaysWhy states what muxt fmt prints when it cannot read the
+// CSS of a page, so a file left as written is not mistaken for one that is
+// formatted.
+func TestFormatSaysWhy(t *testing.T) {
+	t.Run("a served sheet whose file is not there is an error", func(t *testing.T) {
+		wd := staticAssetsModule(t)
+		writeTestFile(t, wd, "page.gohtml", "<link rel=\"stylesheet\" href=\"/static/gone.css\">\n<div class=\"code\">\n<p>a</p>\n</div>\n")
+		_, stderr, _ := runFormat(t, wd, "", "-l", "page.gohtml")
+		assert.Equal(t, "page.gohtml:1:1: stylesheet \"/static/gone.css\" could not be read; elements with a class or id are left as written\n", stderr, "muxt fmt -l page.gohtml")
+	})
+}

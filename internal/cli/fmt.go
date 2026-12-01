@@ -17,6 +17,8 @@ import (
 	"github.com/typelate/htt"
 	"github.com/typelate/htt/lex"
 
+	htmlanalysis "github.com/typelate/muxt/internal/analysis/html"
+	"github.com/typelate/muxt/internal/diagnostic"
 	"github.com/typelate/muxt/internal/diff"
 	"github.com/typelate/muxt/internal/load"
 	"github.com/typelate/muxt/internal/template/format"
@@ -109,6 +111,26 @@ type embeddedTemplate struct {
 func (r *formatRun) report(message string) {
 	r.failed = true
 	_, _ = fmt.Fprintln(r.stderr, message)
+}
+
+// sayUnread tells why a sheet that a static assets route serves, whose file
+// is not there, leaves elements as written: muxt was told where the file is.
+func (r *formatRun) sayUnread(unread []htmlanalysis.UnreadSheet) {
+	for _, sheet := range unread {
+		if !sheet.Served {
+			continue
+		}
+		place := sheet.Place
+		if filepath.IsAbs(place.File) {
+			place.File = r.displayName(place.File)
+		}
+		d := diagnostic.Diagnostic{
+			Severity: diagnostic.Error,
+			Place:    place,
+			Message:  fmt.Sprintf("stylesheet %q could not be read; elements with a class or id are left as written", sheet.Reference),
+		}
+		_, _ = fmt.Fprintln(r.stderr, d.String())
+	}
 }
 
 // readFiles reads the files paths name, walking directories for
@@ -248,10 +270,11 @@ func (r *formatRun) formatSource(f *formatFile, all []*formatFile, keep func(str
 	if f.tree != nil {
 		files = append(files, f.tree)
 	}
-	styles, _, err := formatStyles(f.dir, pkg.loaded, files, context)
+	styles, unread, err := formatStyles(f.dir, pkg.loaded, files, context)
 	if err != nil {
 		return "", fmt.Errorf("%s: %v", f.name, err)
 	}
+	r.sayUnread(unread)
 	styles.MissingSheets = styles.MissingSheets || contextBroken
 	out, err := format.Source(f.name, string(f.source), format.Styles(styles), format.KeepNames(keep))
 	if err != nil {
