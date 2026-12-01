@@ -115,6 +115,37 @@ func TestFormatSaysWhy(t *testing.T) {
 		assert.Equal(t, "layout.gohtml:1:1: stylesheet \"/static/gone.css\" could not be read; elements with a class or id are left as written\n", stderr, "muxt fmt -l %s", strings.Join(names, " "))
 	})
 
+	t.Run("a warning for the same reference does not stand in for the error", func(t *testing.T) {
+		root := t.TempDir()
+		const link = "<link rel=\"stylesheet\" href=\"/static/gone.css\">\n"
+		for _, dir := range []string{"outside", "m"} {
+			require.NoError(t, os.Mkdir(filepath.Join(root, dir), 0o755))
+		}
+		writeTestFile(t, root, filepath.Join("outside", "x.gohtml"), link)
+		writeStaticAssetsModule(t, filepath.Join(root, "m"))
+		writeTestFile(t, root, filepath.Join("m", "layout.gohtml"), link)
+		_, stderr, err := runFormat(t, root, "", "-l", filepath.Join("outside", "x.gohtml"), filepath.Join("m", "layout.gohtml"))
+		require.Error(t, err, "muxt fmt -l outside/x.gohtml m/layout.gohtml")
+		want := "warning: outside/x.gohtml:1:1: stylesheet \"/static/gone.css\" could not be read; elements with a class or id are left as written\n" +
+			"m/layout.gohtml:1:1: stylesheet \"/static/gone.css\" could not be read; elements with a class or id are left as written\n"
+		assert.Equal(t, want, stderr, "muxt fmt -l outside/x.gohtml m/layout.gohtml")
+	})
+
+	t.Run("two packages' missing files are two sheets", func(t *testing.T) {
+		root := t.TempDir()
+		const link = "<link rel=\"stylesheet\" href=\"/static/gone.css\">\n"
+		for _, dir := range []string{"a", "b"} {
+			require.NoError(t, os.Mkdir(filepath.Join(root, dir), 0o755))
+			writeStaticAssetsModule(t, filepath.Join(root, dir))
+			writeTestFile(t, root, filepath.Join(dir, "layout.gohtml"), link)
+		}
+		_, stderr, err := runFormat(t, root, "", "-l", filepath.Join("a", "layout.gohtml"), filepath.Join("b", "layout.gohtml"))
+		require.Error(t, err, "muxt fmt -l a/layout.gohtml b/layout.gohtml")
+		want := "a/layout.gohtml:1:1: stylesheet \"/static/gone.css\" could not be read; elements with a class or id are left as written\n" +
+			"b/layout.gohtml:1:1: stylesheet \"/static/gone.css\" could not be read; elements with a class or id are left as written\n"
+		assert.Equal(t, want, stderr, "muxt fmt -l a/layout.gohtml b/layout.gohtml")
+	})
+
 	t.Run("standard input says nothing", func(t *testing.T) {
 		wd := staticAssetsModule(t)
 		for _, href := range []string{"/static/gone.css", "https://cdn.example.com/x.css"} {

@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
@@ -45,7 +46,7 @@ type formatFile struct {
 // gofmt does. Problems with a file are reported on stderr, one line each,
 // and the other files are still formatted.
 func runFormatCommand(cmd *cobra.Command, wd string, config formatConfiguration) error {
-	r := formatRun{wd: wd, config: config, stdout: cmd.OutOrStdout(), stderr: cmd.ErrOrStderr(), packages: make(map[string]formatPackage), loads: make(map[string]packageLoad), unread: make(map[string]bool), names: make(map[string]keptNames), firstPass: make(map[*formatFile]formatResult), said: make(map[string]bool)}
+	r := formatRun{wd: wd, config: config, stdout: cmd.OutOrStdout(), stderr: cmd.ErrOrStderr(), packages: make(map[string]formatPackage), loads: make(map[string]packageLoad), unread: make(map[string]bool), names: make(map[string]keptNames), firstPass: make(map[*formatFile]formatResult), said: make(map[saidSheet]bool)}
 	var files []*formatFile
 	if len(config.Paths) == 0 {
 		source, err := io.ReadAll(cmd.InOrStdin())
@@ -84,9 +85,18 @@ type formatRun struct {
 	unread         map[string]bool        // keys of run files that could not be read, already reported
 	names          map[string]keptNames   // by package directory (namesKept)
 	firstPass      map[*formatFile]formatResult
-	said           map[string]bool // sheets sayUnread named, by reference: one line per sheet per run
-	noted          bool            // noteUnembedded has said it
+	said           map[saidSheet]bool // sheets sayUnread named: one line per sheet per run
+	noted          bool               // noteUnembedded has said it
 	failed         bool
+}
+
+// saidSheet is a sheet sayUnread named. A served sheet is its file, since
+// two packages may serve one URL path from different directories; any
+// other is its reference as written. served keeps the two apart, so a
+// warning for a reference never stands in for the error of a served file.
+type saidSheet struct {
+	served bool
+	name   string
 }
 
 // formatResult is what formatSource returned for a file.
@@ -125,10 +135,14 @@ func (r *formatRun) sayUnread(f *formatFile, unread []htmlanalysis.UnreadSheet) 
 		return
 	}
 	for _, sheet := range unread {
-		if r.said[sheet.Reference] {
+		key := saidSheet{served: sheet.Served, name: sheet.Reference}
+		if sheet.Served {
+			key.name = cmp.Or(sheet.File, sheet.Reference)
+		}
+		if r.said[key] {
 			continue
 		}
-		r.said[sheet.Reference] = true
+		r.said[key] = true
 		place := sheet.Place
 		if filepath.IsAbs(place.File) {
 			place.File = r.displayName(place.File)
