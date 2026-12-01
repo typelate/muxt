@@ -646,10 +646,18 @@ func oneWhiteSpace(candidates []WhiteSpace, parent WhiteSpace) WhiteSpace {
 // declaring white-space (or all) has such a selector, and a class no
 // white-space-declaring rule can match is harmless.
 func (c *cascade) attributes(el *htt.HTMLElementNode) ([]cssDeclaration, bool) {
-	var (
-		style []cssDeclaration
-		named bool // el has a class or id
-	)
+	style, named, opaque := scanAttributes(el)
+	if opaque || (named && !c.authorVisible) {
+		return nil, true
+	}
+	return style, false
+}
+
+// scanAttributes reads the attributes of el for attributes: the declarations
+// of its style attribute, whether it has a class or id, and whether its
+// attributes may change its style in ways the cascade cannot follow. It
+// stops at the first attribute that makes el opaque.
+func scanAttributes(el *htt.HTMLElementNode) (style []cssDeclaration, named, opaque bool) {
 	for _, n := range el.Attr {
 		switch n := n.(type) {
 		case *htt.HTMLAttributeNode:
@@ -659,7 +667,7 @@ func (c *cascade) attributes(el *htt.HTMLElementNode) ([]cssDeclaration, bool) {
 			name := strings.ToLower(strings.TrimSpace(staticAttrName(n)))
 			switch name {
 			case "":
-				return nil, true
+				return nil, named, true
 			case "class":
 				named = named || !isStatic(n.Value) || attributeHasText(n)
 			case "id":
@@ -667,25 +675,22 @@ func (c *cascade) attributes(el *htt.HTMLElementNode) ([]cssDeclaration, bool) {
 			case "style":
 				decls, ok := styleAttributeDeclarations(n)
 				if !ok {
-					return nil, true
+					return nil, named, true
 				}
 				style = decls
 			}
 		case *htt.IfNode, *htt.RangeNode, *htt.WithNode:
 			conditionalNamed, ok := conditionalAttributes(n)
 			if !ok {
-				return nil, true
+				return nil, named, true
 			}
 			named = named || conditionalNamed
 		case *htt.CommentNode:
 		default:
-			return nil, true
+			return nil, named, true
 		}
 	}
-	if named && !c.authorVisible {
-		return nil, true
-	}
-	return style, false
+	return style, named, false
 }
 
 // conditionalAttributes reports whether the attributes in the branches of n
