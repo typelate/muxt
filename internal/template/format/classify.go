@@ -181,7 +181,7 @@ func (c *classifier) build(key htt.Node, children []htt.Node, owner htt.Node, is
 			svg := inSVG && tag != "foreignobject" || tag == "svg"
 			if c.isOpaque(n, svg) {
 				c.out.opaque = append(c.out.opaque, n)
-				c.out.why[n] = blame{reason: opaqueReason(n), at: noPlace}
+				c.out.why[n] = blame{reason: opaqueReason(n, svg), at: noPlace}
 				if ws, ok := c.styles[n]; !opaqueByNature(n, svg) && (!ok || ws.WhiteSpace == analysis.WhiteSpaceUnknown) {
 					c.out.unsure[n] = true
 				}
@@ -234,16 +234,18 @@ func opaqueByNature(el *htt.HTMLElementNode, svg bool) bool {
 }
 
 // opaqueReason is why el, which isOpaque, is written as it is: the reason
-// of its tag, then of its nature.
-func opaqueReason(el *htt.HTMLElementNode) Reason {
+// of its tag, then of its nature. svg reports that el is SVG content.
+func opaqueReason(el *htt.HTMLElementNode, svg bool) Reason {
 	tag := strings.ToLower(el.TagName)
 	switch r := opaqueTagReason(tag); {
-	case r == ReasonRawText:
+	case r == ReasonRawText || r == ReasonSVGText:
 		return r
 	case strings.Contains(tag, "-"):
 		return ReasonCustomElement
 	case isShadowHost(el):
 		return ReasonShadowHost
+	case svg && hasText(el):
+		return ReasonSVGText
 	}
 	return ReasonNone
 }

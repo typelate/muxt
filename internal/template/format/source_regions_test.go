@@ -52,6 +52,16 @@ func TestSourceRegions(t *testing.T) {
 			src:  "<div>\n<div>\n<template shadowrootmode=\"open\">\nx\n</template>\n</div>\n</div>\n",
 			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonShadowHost}},
 		},
+		{
+			name: "SVG text content element",
+			src:  "<svg>\n<text>\nx\n</text>\n</svg>\n",
+			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonSVGText}},
+		},
+		{
+			name: "SVG element with text of its own",
+			src:  "<svg>\n<g>\nx\n</g>\n</svg>\n",
+			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonSVGText}},
+		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			_, got, err := format.SourceRegions("a.gohtml", tt.src)
