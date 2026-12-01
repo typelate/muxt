@@ -46,15 +46,15 @@ type emitter struct {
 	base            lex.Pos // the position of src[0]
 	cls             classes
 	opaque          map[htt.Node]bool
-	asWrittenDefine map[*htt.DefineNode]Reason // define bodies left as written, and why
-	verbatim        [][2]int                   // source spans never edited: muxt:fmt regions
-	frozenBranches  map[*htt.BranchNode]bool   // memo of frozenBranch
-	left, right     string                     // the template delimiters
-	actions         []*actionToken             // in source order (collectActions)
-	printed         []*actionToken             // the actions not left as written
-	unread          bool                       // an action collectActions could not find in src (errActionUnread)
-	unprinted       []string                   // names of the defines, blocks and template calls collectActions did not find a token for
-	renames         map[string]string          // name → canonical name, for the names planRenames changes
+	asWrittenDefine map[*htt.DefineNode]Reason       // define bodies left as written, and why
+	verbatim        [][2]int                         // source spans never edited: muxt:fmt regions
+	frozenBranches  map[*htt.BranchNode]*frozenCause // memo of frozenBranch
+	left, right     string                           // the template delimiters
+	actions         []*actionToken                   // in source order (collectActions)
+	printed         []*actionToken                   // the actions not left as written
+	unread          bool                             // an action collectActions could not find in src (errActionUnread)
+	unprinted       []string                         // names of the defines, blocks and template calls collectActions did not find a token for
+	renames         map[string]string                // name → canonical name, for the names planRenames changes
 	edits           []edit
 	regions         []keptSpan // what the emitter left as written, in the order it came to them
 }
@@ -83,7 +83,7 @@ func newEmitter(src string, base lex.Pos, root *htt.ListNode, left, right string
 		cls:             cls,
 		opaque:          make(map[htt.Node]bool, len(cls.opaque)),
 		asWrittenDefine: asWritten,
-		frozenBranches:  make(map[*htt.BranchNode]bool),
+		frozenBranches:  make(map[*htt.BranchNode]*frozenCause),
 		left:            left,
 		right:           right,
 	}
@@ -184,7 +184,7 @@ func (e *emitter) inVerbatim(offset int) bool {
 // its opener, body and {{end}} are at column 0 whatever list it is in.
 func (e *emitter) list(key htt.Node, children []htt.Node, depth, closeDepth int, open []openOptional, frozen, closeAsWritten bool) {
 	items, _ := splitChildren(children)
-	own := !frozen && e.frozenList(key, items)
+	own := !frozen && e.frozenList(key, items) != nil
 	for i, item := range items {
 		if el, ok := item.(*htt.HTMLElementNode); ok {
 			depth, open = impliedEnds(strings.ToLower(el.TagName), depth, open)
@@ -196,7 +196,7 @@ func (e *emitter) list(key htt.Node, children []htt.Node, depth, closeDepth int,
 		}
 		sub := frozen || own
 		island := e.leftWhole(key, i, item, d)
-		if b := branchOf(item); b != nil && !sub && e.frozenBranch(b) {
+		if b := branchOf(item); b != nil && !sub && e.frozenBranch(b) != nil {
 			island, sub = true, true
 		}
 		if !island && (define || !frozen && !own) {
@@ -217,50 +217,67 @@ func (e *emitter) list(key htt.Node, children []htt.Node, depth, closeDepth int,
 	}
 }
 
-// frozenList reports whether the list key has a line that must stay as
-// written because the formatter cannot tell its white-space (cls.unsure):
-// a preserved run starting a line of a list whose white-space is
-// unknown, or an unsure element whose content spans lines, wherever it
-// starts. A line break inside its start tag does not count: white-space
-// between attributes is never rendered. Defines do not count: they are
-// not part of the list's layout.
-func (e *emitter) frozenList(key htt.Node, items []htt.Node) bool {
+// frozenCause is what freezes a list: where it is in the source, and why.
+type frozenCause struct {
+	start, end lex.Pos
+	blame      blame
+	// element reports that an unsure element's content freezes the list,
+	// not the list's own runs; items are then the list's items.
+	element bool
+	items   []htt.Node
+}
+
+// frozenList returns what freezes the list key, or nil when nothing
+// does. A line of the list must stay as written because the formatter
+// cannot tell its white-space (cls.unsure): a preserved run starting a
+// line of a list whose white-space is unknown, or an unsure element
+// whose content spans lines, wherever it starts. A line break inside its
+// start tag does not count: white-space between attributes is never
+// rendered. Defines do not count: they are not part of the list's layout.
+func (e *emitter) frozenList(key htt.Node, items []htt.Node) *frozenCause {
 	unsure := e.cls.unsure[key]
 	for _, item := range items {
 		if el, ok := item.(*htt.HTMLElementNode); ok && e.cls.unsure[el] && e.spansLines(el.AttrEnd, elementEnd(el)) {
-			return true
-		}
-	}
-	for i := range len(items) + 1 {
-		if g, ok := e.cls.gaps[gapKey{key, i}]; ok && unsure && g.class == runPreserved && startsLine(g) {
-			return true
+			return &frozenCause{start: el.Start(), end: elementEnd(el), blame: e.cls.why[el], element: true, items: items}
 		}
 	}
 	if !unsure {
-		return false
+		return nil
+	}
+	// The list's own white-space is unknown: the region is the define or
+	// block whose body it is, else the list.
+	span := key
+	if owner, ok := e.cls.owner[key]; ok {
+		span = owner
+	}
+	own := &frozenCause{start: span.Start(), end: span.End(), blame: e.cls.why[key]}
+	for i := range len(items) + 1 {
+		if g, ok := e.cls.gaps[gapKey{key, i}]; ok && g.class == runPreserved && startsLine(g) {
+			return own
+		}
 	}
 	for _, item := range items {
 		if text, ok := item.(*htt.TextNode); ok {
 			for _, r := range e.cls.runs[text] {
 				if r.class == runPreserved && startsLine(r) {
-					return true
+					return own
 				}
 			}
 		}
 	}
-	return false
+	return nil
 }
 
-// frozenBranch reports whether one of b's bodies, through a chained
-// {{else if}}, is frozen (frozenBody). A frozen branch freezes the
-// branch bodies around it, up to the nearest element, define or block
-// body, where it is an island.
-func (e *emitter) frozenBranch(b *htt.BranchNode) bool {
+// frozenBranch returns what freezes one of b's bodies, through a chained
+// {{else if}} (frozenBody), or nil. A frozen branch freezes the branch
+// bodies around it, up to the nearest element, define or block body,
+// where it is an island.
+func (e *emitter) frozenBranch(b *htt.BranchNode) *frozenCause {
 	if frozen, ok := e.frozenBranches[b]; ok {
 		return frozen
 	}
 	frozen := e.frozenBody(b.List)
-	if !frozen && b.ElseList != nil {
+	if frozen == nil && b.ElseList != nil {
 		if chain := b.ElseChain(); chain != nil {
 			frozen = e.frozenBranch(chain)
 		} else {
@@ -271,22 +288,24 @@ func (e *emitter) frozenBranch(b *htt.BranchNode) bool {
 	return frozen
 }
 
-// frozenBody reports whether body, a branch's list, is frozen: a frozen
-// list (frozenList) or one holding a frozen branch.
-func (e *emitter) frozenBody(body *htt.ListNode) bool {
+// frozenBody returns what freezes body, a branch's list: a frozen list
+// (frozenList) or a frozen branch it holds, or nil.
+func (e *emitter) frozenBody(body *htt.ListNode) *frozenCause {
 	if body == nil {
-		return false
+		return nil
 	}
 	items := listItems(body)
-	if e.frozenList(body, items) {
-		return true
+	if c := e.frozenList(body, items); c != nil {
+		return c
 	}
 	for _, item := range items {
-		if b := branchOf(item); b != nil && e.frozenBranch(b) {
-			return true
+		if b := branchOf(item); b != nil {
+			if c := e.frozenBranch(b); c != nil {
+				return c
+			}
 		}
 	}
-	return false
+	return nil
 }
 
 // startsLine reports whether run g holds a line break, so that what

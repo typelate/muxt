@@ -39,6 +39,10 @@ type classes struct {
 	// why is why each child list in unsure is: the reason of the call
 	// sites that make the body's white-space unknown.
 	why map[htt.Node]blame
+	// owner maps the body list of a define or block to that define or
+	// block, the region a body whose white-space is unknown is left as
+	// written in.
+	owner map[htt.Node]htt.Node
 }
 
 // opaqueTagReason is why a tag name is written as it is whatever the CSS
@@ -93,6 +97,7 @@ func classifyModes(root *htt.ListNode, styles analysis.Whitespaces, modes map[st
 			runs:   make(map[*htt.TextNode][]gap),
 			unsure: make(map[htt.Node]bool),
 			why:    make(map[htt.Node]blame),
+			owner:  make(map[htt.Node]htt.Node),
 		},
 	}
 	c.build(root, root.Nodes, nil, false, analysis.WhiteSpaceCollapse, ReasonNone, false)
@@ -198,8 +203,10 @@ func (c *classifier) build(key htt.Node, children []htt.Node, owner htt.Node, is
 		case *htt.RangeNode:
 			c.buildBranch(&n.BranchNode, n, mode, why, inSVG)
 		case *htt.DefineNode:
+			c.out.owner[n.Body] = n
 			c.build(n.Body, n.Body.Nodes, n, false, c.modes[n.Name].whiteSpace(), c.modes[n.Name].why, false)
 		case *htt.BlockNode:
+			c.out.owner[n.Body] = n
 			c.build(n.Body, n.Body.Nodes, n, false, c.modes[n.Name].whiteSpace(), c.modes[n.Name].why, false)
 		}
 	}
