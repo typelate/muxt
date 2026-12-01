@@ -243,6 +243,9 @@ func (c *classifier) opaqueReason(el *htt.HTMLElementNode, svg bool) Reason {
 	if r := natureReason(el, svg); r != ReasonNone {
 		return r
 	}
+	if b, ok := c.causes[el]; ok {
+		return b.reason
+	}
 	if ws, ok := c.styles[el]; ok && ws.WhiteSpace == analysis.WhiteSpacePreserve {
 		return ReasonPreservedByCSS
 	}
