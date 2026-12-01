@@ -187,12 +187,17 @@ func TestSourceRegions(t *testing.T) {
 		{
 			name: "element of a define called inside pre",
 			src:  "<pre>{{template \"a\"}}</pre>\n{{define \"a\"}}\n<p>\nx\n</p>\n{{end}}\n",
-			want: []format.Region{{Line: 3, Col: 1, Reason: format.ReasonCalledWhereKept}},
+			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonCalledWhereKept}},
+		},
+		{
+			name: "element of a define called inside pre, with a sibling on another line",
+			src:  "<pre>{{template \"a\"}}</pre>\n{{define \"a\"}}\n<p>\nx\n</p>\n<b>\ny\n</b>\n{{end}}\n",
+			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonCalledWhereKept}},
 		},
 		{
 			name: "element of a define called inside a custom element",
 			src:  "<my-el>{{template \"a\"}}</my-el>\n{{define \"a\"}}\n<p>\nx\n</p>\n{{end}}\n",
-			want: []format.Region{{Line: 3, Col: 1, Reason: format.ReasonCalledWhereKept}},
+			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonCalledWhereKept}},
 		},
 		{
 			name: "define holding an element called where CSS preserves white-space",
@@ -211,7 +216,7 @@ func TestSourceRegions(t *testing.T) {
 		{
 			name: "element at the top of a define called inside pre",
 			src:  "<pre>{{template \"a\"}}</pre>\n{{define \"a\"}}<div>\n<p>\nx\n</p>\n</div>{{end}}\n",
-			want: []format.Region{{Line: 2, Col: 15, Reason: format.ReasonCalledWhereKept}},
+			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonCalledWhereKept}},
 		},
 		{
 			name: "define called where an action may set the style",

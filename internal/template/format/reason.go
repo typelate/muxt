@@ -114,6 +114,12 @@ func (r Reason) String() string {
 	return ""
 }
 
+// callSiteReason reports whether r is a reason a define's body is left as
+// written: where it is called, not what its markup is.
+func callSiteReason(r Reason) bool {
+	return r == ReasonCalledFromRawText || r == ReasonCalledWhereKept
+}
+
 // Also says what else a region keeps as written because of the one
 // element that caused it.
 type Also uint8

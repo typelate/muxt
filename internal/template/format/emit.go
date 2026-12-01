@@ -256,6 +256,12 @@ func (e *emitter) frozenList(key htt.Node, items []htt.Node) *frozenCause {
 	unsure := e.cls.unsure[key]
 	for _, item := range items {
 		if el, ok := item.(*htt.HTMLElementNode); ok && e.cls.unsure[el] && e.spansLines(el.AttrEnd, elementEnd(el)) {
+			if owner, ok := e.cls.owner[key]; ok && callSiteReason(e.cls.why[el].reason) {
+				// The call site, not the element, leaves the body as
+				// written: the define is the one region, whichever of its
+				// elements comes first.
+				return &frozenCause{start: owner.Start(), end: owner.End(), blame: e.cls.why[el]}
+			}
 			return &frozenCause{start: el.Start(), end: elementEnd(el), blame: e.cls.why[el], element: true, items: items}
 		}
 	}
