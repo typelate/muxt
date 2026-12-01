@@ -8,6 +8,15 @@ import (
 	"github.com/typelate/muxt/internal/template/format"
 )
 
+// withCSS is the options of a package whose one stylesheet is text and
+// whose author CSS is all known.
+func withCSS(text string) []format.Option {
+	return []format.Option{format.Styles(analysis.WhitespaceOptions{
+		AuthorCSSKnown: true,
+		Sheets:         []analysis.Stylesheet{{Filename: "a.css", Text: text}},
+	})}
+}
+
 // TestSourceRegions: each row is one behavior. Regions are compared as
 // values, so rewording a phrase never fails a row.
 func TestSourceRegions(t *testing.T) {
@@ -164,6 +173,34 @@ func TestSourceRegions(t *testing.T) {
 			src:  "{{if .A}}<p style=\"{{.S}}\">\nx\n</p>{{end}}\n",
 			opts: unknownStyle,
 			want: []format.Region{{Line: 1, Col: 10, Reason: format.ReasonStyleMayChange}},
+		},
+		{
+			name: "start tag that closes a paragraph where a rule may match differently",
+			src:  "<section>\n<p>\n<div>\n  a\n</div>\n</p>\n</section>\n",
+			opts: withCSS("section > div{white-space:pre}"),
+			want: []format.Region{{Line: 1, Col: 1, Reason: format.ReasonMisnested}},
+		},
+		{
+			name: "foster-parented table content",
+			src:  "<div>\n<table>\n<p>\n  a\n</p>\n</table>\n</div>\n",
+			opts: withCSS("div > p{white-space:pre}"),
+			want: []format.Region{{Line: 1, Col: 1, Reason: format.ReasonMisnested}},
+		},
+		{
+			name: "reopened formatting element",
+			src:  "<div>\n<p>\n<b>x\n</p>\n<p>\n  y\n</p>\n</div>\n",
+			opts: withCSS("div > b{white-space:pre}"),
+			want: []format.Region{{Line: 1, Col: 1, Reason: format.ReasonMisnested}},
+		},
+		{
+			name: "unread start tag keeps its parent",
+			src:  "<div>\n<ul>\n<li/x>\nx\n</ul>\n</div>\n",
+			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonUnreadTag}},
+		},
+		{
+			name: "unread start tag keeps its parent, below formatting elements",
+			src:  "<main>\n<div>\n<b>\n<span{{.A}}>\ny\n</span>\n</b>\n</div>\n</main>\n",
+			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonUnreadTag}},
 		},
 		{
 			name: "define body holding an ignored self-closing tag",
