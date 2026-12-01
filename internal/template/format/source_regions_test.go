@@ -310,6 +310,17 @@ func TestSourceRegions(t *testing.T) {
 			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonCalledWhereKept}},
 		},
 		{
+			name: "element of unknown CSS in a define called inside pre",
+			src:  "<pre>{{template \"a\"}}</pre>\n{{define \"a\"}}\n<p class=\"{{.C}}\">\ny\n</p>\n<b>\nz\n</b>\n{{end}}\n",
+			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonCalledWhereKept}},
+		},
+		{
+			name: "element whose style an action may set in a define called inside pre",
+			src:  "<pre>{{template \"a\"}}</pre>\n{{define \"a\"}}\n<p style=\"{{.S}}\">\ny\n</p>\n<b>\nz\n</b>\n{{end}}\n",
+			opts: unknownStyle,
+			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonCalledWhereKept}},
+		},
+		{
 			name: "define called where an action may set the style",
 			src:  "<div style=\"{{.S}}\">{{template \"a\"}}</div>\n{{define \"a\"}}\na\n  b\n{{end}}\n",
 			opts: unknownStyle,
