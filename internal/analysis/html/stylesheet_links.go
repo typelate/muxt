@@ -40,7 +40,7 @@ type StaticAssets struct {
 // of its sheet ("/" in a <style> element). The longest matching Prefix
 // serves the URL. A URL with a scheme or host, one no route serves, and
 // one whose file is missing, a directory, or has a name element starting
-// with "." or "_" (go:embed leaves those out) are missing.
+// with "." or "_" (go:embed leaves those out) are named in unread.
 //
 // A sheet is Conditional unless some way to it is unconditional. A link is
 // conditional in a template branch, in <template> or <noscript>, with a
