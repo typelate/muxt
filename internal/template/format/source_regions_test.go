@@ -195,6 +195,15 @@ func TestSourceRegions(t *testing.T) {
 			src:  "{{/* muxt:fmt off */}}<p>x</p>\n",
 		},
 		{
+			name: "file with no HTML element",
+			src:  "Hello,\n  {{.Name}}\nbye\n",
+			want: []format.Region{{Line: 1, Col: 1, Reason: format.ReasonNoElement}},
+		},
+		{
+			name: "file with no HTML element on one line",
+			src:  "Hello, {{.Name}}\n",
+		},
+		{
 			name: "define called where white-space is collapsed",
 			src:  "<div>{{template \"a\"}}</div>\n{{define \"a\"}}\n<p>\nx\n</p>\n{{end}}\n",
 		},

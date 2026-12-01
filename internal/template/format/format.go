@@ -240,6 +240,7 @@ func SourceRegions(filename, src string, opts ...Option) (string, []Region, erro
 		out, spans, err = f.format(src, 0, tree.Root, dir)
 	} else {
 		out, spans, err = f.actionsOnly(src, 0, tree.Root, dir)
+		spans = append(spans, keptWhole(src, ReasonNoElement)...)
 	}
 	if err != nil {
 		return "", nil, fmt.Errorf("%s: %w", filename, err)

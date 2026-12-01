@@ -43,6 +43,15 @@ func placeRegions(src string, spans []keptSpan) []Region {
 	return regions
 }
 
+// keptWhole is the span of all of src, left as written for why, or none
+// when src has no line to reindent.
+func keptWhole(src string, why Reason) []keptSpan {
+	if !hasLineToReindent(src) {
+		return nil
+	}
+	return []keptSpan{{start: 0, end: len(src), reason: why}}
+}
+
 // hasLineToReindent reports whether src has a line a change could move:
 // more than one, its final line break aside. A file left as written whole
 // is a region only then.
