@@ -60,6 +60,14 @@ func TestFormatNotesUnembeddedFile(t *testing.T) {
 		require.NoError(t, err, "muxt fmt -l a.gohtml b.gohtml")
 		assert.Equal(t, fmt.Sprintf(note, "a.gohtml"), stderr, "muxt fmt -l a.gohtml b.gohtml")
 	})
+
+	t.Run("a file with no class or id says nothing", func(t *testing.T) {
+		wd := unembeddedModule(t)
+		writeTestFile(t, wd, "page.gohtml", "<div>{{.X}}</div>\n")
+		_, stderr, err := runFormat(t, wd, "", "-l", "page.gohtml")
+		require.NoError(t, err, "muxt fmt -l page.gohtml")
+		assert.Empty(t, stderr, "muxt fmt -l page.gohtml")
+	})
 }
 
 // TestFormatSaysWhy states what muxt fmt prints when it cannot read the
