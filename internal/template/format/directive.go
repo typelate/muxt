@@ -62,12 +62,18 @@ type directiveSpan struct {
 // read one list.
 func (d *directives) spans() []directiveSpan {
 	spans := make([]directiveSpan, 0, len(d.regions))
-	for c, r := range d.regions {
-		_, text, _ := directiveOf(c)
-		spans = append(spans, directiveSpan{start: d.commentStart(c), from: d.commentEnd(c), end: r.end, verb: verbOf(text)})
+	for c := range d.regions {
+		spans = append(spans, d.span(c))
 	}
 	slices.SortFunc(spans, func(a, b directiveSpan) int { return cmp.Compare(a.start, b.start) })
 	return spans
+}
+
+// span is the span of the region the directive comment c opens: one
+// place builds it, for spans and for the file a directive keeps whole.
+func (d *directives) span(c *htt.CommentNode) directiveSpan {
+	_, text, _ := directiveOf(c)
+	return directiveSpan{start: d.commentStart(c), from: d.commentEnd(c), end: d.regions[c].end, verb: verbOf(text)}
 }
 
 // scanDirectives finds the muxt:fmt comments in root (parsed from src),
@@ -316,7 +322,7 @@ func (d *directives) wholeFile(root *htt.ListNode) (directiveSpan, bool) {
 		if !ok || verbOf(text) == verbPreserve || !d.regions[c].toEnd {
 			return directiveSpan{}, false
 		}
-		return directiveSpan{start: d.commentStart(c), from: d.commentEnd(c), end: d.regions[c].end, verb: verbOf(text)}, true
+		return d.span(c), true
 	}
 	return directiveSpan{}, false
 }
