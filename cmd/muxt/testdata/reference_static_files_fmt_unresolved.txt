@@ -1,10 +1,11 @@
 # muxt fmt cannot read a stylesheet linked from another host, so the
 # author CSS is unknown and every element of the partial is left as
-# written.
+# written. It warns, and the exit status stays 0.
 
 muxt generate --input-static-assets-directory=assets --output-static-assets-path=/static --use-receiver-type=Server
 muxt fmt -w partial.gohtml
 cmp partial.gohtml partial.orig
+cmp stderr want-err.txt
 
 -- go.mod --
 module example.com
@@ -37,6 +38,8 @@ func (Server) Index() string { return "" }
 </div>
 <p>x</p>
 </section>{{end}}
+-- want-err.txt --
+warning: layout.gohtml:1:27: stylesheet "https://cdn.example/site.css" could not be read; elements are left as written
 -- partial.orig --
 {{define "partial"}}<section>
 <div class="code">
