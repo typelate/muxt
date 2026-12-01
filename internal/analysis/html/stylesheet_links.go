@@ -53,7 +53,7 @@ type StaticAssets struct {
 // of different sheets uncertain (rank.mayBeat), so the order of sheets
 // never decides a property.
 func ResolveStylesheets(trees []*htt.Tree, assets []StaticAssets) (sheets []Stylesheet, unread []UnreadSheet, err error) {
-	r := stylesheetResolver{assets: assets, loaded: make(map[string]int), reported: make(map[string]bool)}
+	r := stylesheetResolver{assets: assets, loaded: make(map[string]int), reported: make(map[string]int)}
 	for _, t := range trees {
 		if t == nil || t.Root == nil {
 			continue
@@ -109,17 +109,17 @@ type stylesheetResolver struct {
 	loaded   map[string]int
 	sheets   []Stylesheet
 	unread   []UnreadSheet
-	reported map[string]bool // the References in unread
+	reported map[string]int // each Reference in unread to its index
 	err      error
 }
 
 // unreadSheet records a sheet that could not be read, unless an earlier link
 // or import named it.
 func (r *stylesheetResolver) unreadSheet(sheet UnreadSheet) {
-	if r.reported[sheet.Reference] {
+	if _, ok := r.reported[sheet.Reference]; ok {
 		return
 	}
-	r.reported[sheet.Reference] = true
+	r.reported[sheet.Reference] = len(r.unread)
 	r.unread = append(r.unread, sheet)
 }
 
