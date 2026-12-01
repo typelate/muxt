@@ -1,6 +1,7 @@
 package format
 
 import (
+	"bytes"
 	"maps"
 	"slices"
 	"strings"
@@ -591,11 +592,14 @@ var keptInTable = map[string]bool{"script": true, "style": true, "template": tru
 // builds, under owner instead of where the template tree puts it; owner
 // nil is the tree root or a define or block body, which collapse, whose
 // items are top. text reports that only el's text content moves (a table
-// element whose text is foster-parented), not el.
+// element whose text is foster-parented), not el. at is where the markup
+// that moves it is: the element, or the text or action that is
+// foster-parented.
 type misplacement struct {
 	el, owner *htt.HTMLElementNode
 	text      bool
 	top       []htt.Node
+	at        lex.Pos
 }
 
 // whiteSpaceOf is the white-space of el, collapse for nil (the tree root
@@ -638,8 +642,8 @@ func unsureParsedElsewhere(root *htt.ListNode, styles analysis.Whitespaces, cont
 	if impliesBody && !bodiesCollapse(root, styles) {
 		return blame{reason: ReasonHeadText, at: noPlace}, true
 	}
-	misnested := blame{reason: ReasonMisnested, at: noPlace}
 	for _, m := range misplaced {
+		misnested := blame{reason: ReasonMisnested, at: m.at}
 		var els []*htt.HTMLElementNode
 		if !m.text {
 			els = []*htt.HTMLElementNode{m.el}
@@ -759,22 +763,23 @@ func parsedElsewhere(root *htt.ListNode, styles analysis.Whitespaces, context []
 			}
 			return tableParent[chain[0]]
 		}
-		fosterParented := func() {
+		fosterParented := func(at lex.Pos) {
 			for _, el := range chain {
-				out = append(out, misplacement{el: el, owner: fosterTarget(), text: true, top: top})
+				out = append(out, misplacement{el: el, owner: fosterTarget(), text: true, top: top, at: at})
 			}
 		}
 		// mayWriteText is the effect of text with content, or of an
 		// action that may write text: it starts the body outside a head
 		// tag (in a head, or in html before a body, the browser implies
-		// the body there) and is foster-parented in a table context.
-		mayWriteText := func() {
+		// the body there) and is foster-parented in a table context. at is
+		// where the text or action is.
+		mayWriteText := func(at lex.Pos) {
 			if parent == "head" || parent == "html" && !doc.body {
 				impliesBody = true
 			}
 			doc.content = doc.content || !headTags[parent]
 			if tableContexts[parent] {
-				fosterParented()
+				fosterParented(at)
 			}
 		}
 		// inPlace walks each body template name may run where it is
@@ -803,38 +808,39 @@ func parsedElsewhere(root *htt.ListNode, styles analysis.Whitespaces, context []
 				walk(n.Children, parent, parentEl, chain)
 			case *htt.TextNode:
 				if !isRunOnly(n.Text) {
-					mayWriteText()
+					// The first byte that is not white space is the text.
+					mayWriteText(n.Start() + lex.Pos(len(n.Text)-len(bytes.TrimLeft(n.Text, " \t\n\r\f"))))
 				}
 			case *htt.ActionNode:
-				mayWriteText()
+				mayWriteText(n.Start())
 			case *htt.TemplateNode:
 				bodies, defined := defines[n.Name]
 				switch {
 				case calling[n.Name]:
-					mayWriteText()
+					mayWriteText(n.Start())
 				case defined:
 					inPlace(n.Name, bodies)
 				case parent == "head" && documentCollapses:
 				case tableContexts[parent] && collapses(tableParent[chain[0]]):
 				default:
-					mayWriteText()
+					mayWriteText(n.Start())
 				}
 			case *htt.HTMLElementNode:
 				tag := strings.ToLower(n.TagName)
 				if !doc.inPlace(tag, parent) {
-					out = append(out, misplacement{el: n, owner: parentEl, top: top})
+					out = append(out, misplacement{el: n, owner: parentEl, top: top, at: n.Start()})
 					walk(n.Children, parent, parentEl, chain) // the parser drops the tag
 					continue
 				}
 				allowed, isPart := tableParents[tag]
 				switch {
 				case isPart && !slices.Contains(allowed, parent):
-					out = append(out, misplacement{el: n, owner: parentEl, top: top})
+					out = append(out, misplacement{el: n, owner: parentEl, top: top, at: n.Start()})
 					walk(n.Children, parent, parentEl, chain) // the parser drops the tag
 					continue
 				case tableContexts[parent] && !isPart && tag != "table" && !keptInTable[tag]:
-					out = append(out, misplacement{el: n, owner: fosterTarget(), top: top})
-					fosterParented()
+					out = append(out, misplacement{el: n, owner: fosterTarget(), top: top, at: n.Start()})
+					fosterParented(n.Start())
 				}
 				var inner []*htt.HTMLElementNode
 				if tableContexts[tag] {
@@ -868,7 +874,7 @@ func parsedElsewhere(root *htt.ListNode, styles analysis.Whitespaces, context []
 				// The block writes its own body or a define of the same
 				// name, unless the walk is in that body already.
 				if calling[n.Name] {
-					mayWriteText()
+					mayWriteText(n.Start())
 				} else {
 					bodies := defines[n.Name]
 					if !slices.Contains(bodies, n.Body) {

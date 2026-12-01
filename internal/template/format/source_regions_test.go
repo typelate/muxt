@@ -202,7 +202,13 @@ func TestSourceRegions(t *testing.T) {
 			name: "foster-parented table content",
 			src:  "<div>\n<table>\n<p>\n  a\n</p>\n</table>\n</div>\n",
 			opts: withCSS("div > p{white-space:pre}"),
-			want: []format.Region{{Line: 1, Col: 1, Reason: format.ReasonMisnested}},
+			want: []format.Region{{Line: 1, Col: 1, Reason: format.ReasonMisnested, Cause: format.Position{Line: 3, Col: 1}}},
+		},
+		{
+			name: "text foster-parented out of a table",
+			src:  "<div>\n<table>\nx\n</table>\n</div>\n",
+			opts: withCSS("table{white-space:pre-line}"),
+			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonMisnested, Cause: format.Position{Line: 3, Col: 1}}},
 		},
 		{
 			name: "reopened formatting element",
