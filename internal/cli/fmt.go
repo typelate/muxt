@@ -113,23 +113,31 @@ func (r *formatRun) report(message string) {
 	_, _ = fmt.Fprintln(r.stderr, message)
 }
 
-// sayUnread tells why a sheet that a static assets route serves, whose file
-// is not there, leaves elements as written: muxt was told where the file is.
-func (r *formatRun) sayUnread(unread []htmlanalysis.UnreadSheet) {
+// sayUnread tells why the sheets f could not read leave elements as
+// written. A sheet that a static assets route serves, whose file is not
+// there, is an error: muxt was told where the file is. Any other sheet no
+// run could read, such as one on another site, is a warning. Standard
+// input is the editor's format-on-save path and says nothing.
+func (r *formatRun) sayUnread(f *formatFile, unread []htmlanalysis.UnreadSheet) {
+	if f.dir == "" {
+		return
+	}
 	for _, sheet := range unread {
-		if !sheet.Served {
-			continue
-		}
 		place := sheet.Place
 		if filepath.IsAbs(place.File) {
 			place.File = r.displayName(place.File)
 		}
 		d := diagnostic.Diagnostic{
-			Severity: diagnostic.Error,
+			Severity: diagnostic.Warning,
 			Place:    place,
 			Message:  fmt.Sprintf("stylesheet %q could not be read; elements with a class or id are left as written", sheet.Reference),
 		}
-		r.report(d.String())
+		if sheet.Served {
+			d.Severity = diagnostic.Error
+			r.report(d.String())
+			continue
+		}
+		_ = writeWarning(r.stderr, d)
 	}
 }
 
@@ -274,7 +282,7 @@ func (r *formatRun) formatSource(f *formatFile, all []*formatFile, keep func(str
 	if err != nil {
 		return "", fmt.Errorf("%s: %v", f.name, err)
 	}
-	r.sayUnread(unread)
+	r.sayUnread(f, unread)
 	styles.MissingSheets = styles.MissingSheets || contextBroken
 	out, err := format.Source(f.name, string(f.source), format.Styles(styles), format.KeepNames(keep))
 	if err != nil {

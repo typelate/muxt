@@ -37,6 +37,13 @@ func TestFormatSaysWhy(t *testing.T) {
 		assert.Equal(t, "page.gohtml:1:1: stylesheet \"/static/gone.css\" could not be read; elements with a class or id are left as written\n", stderr, "muxt fmt -l page.gohtml")
 	})
 
+	t.Run("a sheet on another site is a warning", func(t *testing.T) {
+		wd := staticAssetsModule(t)
+		writeTestFile(t, wd, "page.gohtml", "<link rel=\"stylesheet\" href=\"https://cdn.example.com/x.css\">\n<div class=\"code\">\n<p>a</p>\n</div>\n")
+		_, stderr, _ := runFormat(t, wd, "", "-l", "page.gohtml")
+		assert.Equal(t, "warning: page.gohtml:1:1: stylesheet \"https://cdn.example.com/x.css\" could not be read; elements with a class or id are left as written\n", stderr, "muxt fmt -l page.gohtml")
+	})
+
 	t.Run("a served sheet whose file is not there does not stop -w", func(t *testing.T) {
 		wd := staticAssetsModule(t)
 		const link = "<link rel=\"stylesheet\" href=\"/static/gone.css\">\n"
