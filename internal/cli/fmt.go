@@ -45,7 +45,7 @@ type formatFile struct {
 // gofmt does. Problems with a file are reported on stderr, one line each,
 // and the other files are still formatted.
 func runFormatCommand(cmd *cobra.Command, wd string, config formatConfiguration) error {
-	r := formatRun{wd: wd, config: config, stdout: cmd.OutOrStdout(), stderr: cmd.ErrOrStderr(), packages: make(map[string]formatPackage), loads: make(map[string]packageLoad), unread: make(map[string]bool), names: make(map[string]keptNames), firstPass: make(map[*formatFile]formatResult)}
+	r := formatRun{wd: wd, config: config, stdout: cmd.OutOrStdout(), stderr: cmd.ErrOrStderr(), packages: make(map[string]formatPackage), loads: make(map[string]packageLoad), unread: make(map[string]bool), names: make(map[string]keptNames), firstPass: make(map[*formatFile]formatResult), said: make(map[string]bool)}
 	var files []*formatFile
 	if len(config.Paths) == 0 {
 		source, err := io.ReadAll(cmd.InOrStdin())
@@ -84,6 +84,7 @@ type formatRun struct {
 	unread         map[string]bool        // keys of run files that could not be read, already reported
 	names          map[string]keptNames   // by package directory (namesKept)
 	firstPass      map[*formatFile]formatResult
+	said           map[string]bool // sheets sayUnread named, by reference: one line per sheet per run
 	failed         bool
 }
 
@@ -123,6 +124,10 @@ func (r *formatRun) sayUnread(f *formatFile, unread []htmlanalysis.UnreadSheet) 
 		return
 	}
 	for _, sheet := range unread {
+		if r.said[sheet.Reference] {
+			continue
+		}
+		r.said[sheet.Reference] = true
 		place := sheet.Place
 		if filepath.IsAbs(place.File) {
 			place.File = r.displayName(place.File)
