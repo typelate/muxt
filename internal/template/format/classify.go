@@ -274,7 +274,7 @@ func natureReason(el *htt.HTMLElementNode, svg bool) Reason {
 	switch r := opaqueTagReason(tag); {
 	case r != ReasonNone:
 		return r
-	case strings.Contains(tag, "-"):
+	case strings.Contains(tag, "-"), hasAttribute(el.Attr, "is"):
 		return ReasonCustomElement
 	case isShadowHost(el):
 		return ReasonShadowHost

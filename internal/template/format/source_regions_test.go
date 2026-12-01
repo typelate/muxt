@@ -50,7 +50,7 @@ func TestSourceRegions(t *testing.T) {
 		{
 			name: "customized built-in element",
 			src:  "<div>\n<p is=\"fancy-p\">\nx\n</p>\n</div>\n",
-			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonShadowHost}},
+			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonCustomElement}},
 		},
 		{
 			name: "host of a declarative shadow root",
