@@ -91,8 +91,8 @@ func newEmitter(src string, base lex.Pos, root *htt.ListNode, left, right string
 		e.opaque[n] = true
 	}
 	if dir != nil {
-		for c, r := range dir.regions {
-			e.verbatim = append(e.verbatim, [2]int{dir.commentEnd(c) - int(base), r.end - int(base)})
+		for _, s := range dir.spans() {
+			e.verbatim = append(e.verbatim, [2]int{s.from - int(base), s.end - int(base)})
 		}
 	}
 	e.collectActions(root, left, right)

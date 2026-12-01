@@ -1,7 +1,9 @@
 package format
 
 import (
+	"cmp"
 	"go/token"
+	"slices"
 	"strings"
 
 	"github.com/typelate/htt"
@@ -45,6 +47,27 @@ type directives struct {
 	regions               map[*htt.CommentNode]region
 	// skipGaps are the gaps of a list that lie inside a region.
 	skipGaps map[gapKey]bool
+}
+
+// directiveSpan is one muxt:fmt region as offsets in the source.
+type directiveSpan struct {
+	start int    // the left delimiter of the directive comment
+	from  int    // after the comment: where the bytes written as they are begin
+	end   int    // where they end
+	verb  string // the verb as written
+}
+
+// spans returns the regions in source order: where each begins and ends,
+// and the verb that opened it, so the emitter and the regions it reports
+// read one list.
+func (d *directives) spans() []directiveSpan {
+	spans := make([]directiveSpan, 0, len(d.regions))
+	for c, r := range d.regions {
+		_, text, _ := directiveOf(c)
+		spans = append(spans, directiveSpan{start: d.commentStart(c), from: d.commentEnd(c), end: r.end, verb: verbOf(text)})
+	}
+	slices.SortFunc(spans, func(a, b directiveSpan) int { return cmp.Compare(a.start, b.start) })
+	return spans
 }
 
 // scanDirectives finds the muxt:fmt comments in root (parsed from src),
