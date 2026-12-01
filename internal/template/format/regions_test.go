@@ -22,9 +22,11 @@ func TestPlaceRegions(t *testing.T) {
 		{"inside an earlier span is dropped", []keptSpan{{start: 3, end: 12, reason: ReasonRawText}, {start: 6, end: 9, reason: ReasonSVGText}}, []Region{{Line: 2, Col: 1, Reason: ReasonRawText}}},
 		{"inner recorded first is dropped", []keptSpan{{start: 6, end: 9, reason: ReasonSVGText}, {start: 3, end: 12, reason: ReasonRawText}}, []Region{{Line: 2, Col: 1, Reason: ReasonRawText}}},
 		{"same start keeps the first recorded", []keptSpan{{start: 3, end: 9, reason: ReasonRuleMayMatch}, {start: 3, end: 9, reason: ReasonRawText}}, []Region{{Line: 2, Col: 1, Reason: ReasonRuleMayMatch}}},
-		{"cause inside the region becomes a position", []keptSpan{{start: 3, end: 12, reason: ReasonMisnested, at: 7}}, []Region{{Line: 2, Col: 1, Reason: ReasonMisnested, Cause: Position{Line: 3, Col: 2}}}},
-		{"cause before the region becomes a position", []keptSpan{{start: 6, end: 12, reason: ReasonMisnested, at: 3}}, []Region{{Line: 3, Col: 1, Reason: ReasonMisnested, Cause: Position{Line: 2, Col: 1}}}},
-		{"cause at the region's start is dropped", []keptSpan{{start: 3, end: 12, reason: ReasonMisnested, at: 3}}, []Region{{Line: 2, Col: 1, Reason: ReasonMisnested}}},
+		{"cause inside the region becomes a position", []keptSpan{{start: 3, end: 12, reason: ReasonMisnested, at: 7, placed: true}}, []Region{{Line: 2, Col: 1, Reason: ReasonMisnested, Cause: Position{Line: 3, Col: 2}}}},
+		{"cause before the region becomes a position", []keptSpan{{start: 6, end: 12, reason: ReasonMisnested, at: 3, placed: true}}, []Region{{Line: 3, Col: 1, Reason: ReasonMisnested, Cause: Position{Line: 2, Col: 1}}}},
+		{"cause at the first byte becomes 1:1", []keptSpan{{start: 6, end: 12, reason: ReasonMisnested, at: 0, placed: true}}, []Region{{Line: 3, Col: 1, Reason: ReasonMisnested, Cause: Position{Line: 1, Col: 1}}}},
+		{"cause with no place is none", []keptSpan{{start: 6, end: 12, reason: ReasonMisnested}}, []Region{{Line: 3, Col: 1, Reason: ReasonMisnested}}},
+		{"cause at the region's start is dropped", []keptSpan{{start: 3, end: 12, reason: ReasonMisnested, at: 3, placed: true}}, []Region{{Line: 2, Col: 1, Reason: ReasonMisnested}}},
 		{"verb and also carry over", []keptSpan{{start: 3, end: 9, reason: ReasonDirective, verb: "off", also: AlsoSiblings}}, []Region{{Line: 2, Col: 1, Reason: ReasonDirective, Verb: "off", Also: AlsoSiblings}}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

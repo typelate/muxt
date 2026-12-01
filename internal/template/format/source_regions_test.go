@@ -187,6 +187,12 @@ func TestSourceRegions(t *testing.T) {
 			want: []format.Region{{Line: 5, Col: 1, Reason: format.ReasonMisnested, Also: format.AlsoSiblings, Cause: format.Position{Line: 3, Col: 1}}},
 		},
 		{
+			name: "region whose cause is the first byte of the file",
+			src:  "<b>x\n<div>\n<p class=\"k\">\n  z\n</p>\n</div>\n",
+			opts: withCSS(".k{white-space:pre-line}"),
+			want: []format.Region{{Line: 3, Col: 1, Reason: format.ReasonMisnested, Cause: format.Position{Line: 1, Col: 1}}},
+		},
+		{
 			name: "end tag the parser could not read",
 			src:  "<section>\n<p>\n<span>\n</i>\nx\n</span>\n</p>\n</section>\n",
 			opts: withCSS("p{white-space:pre-line}"),

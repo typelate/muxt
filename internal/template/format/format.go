@@ -153,7 +153,7 @@ func (f *formatter) writtenWhole(src string, base lex.Pos, list *htt.ListNode, d
 	out, spans, err := f.actionsOnly(src, base, list, dir)
 	whole := keptWhole(src, why.reason)
 	if len(whole) > 0 && why.at != noPlace {
-		whole[0].at = int(why.at - base)
+		whole[0].at, whole[0].placed = int(why.at-base), true
 	}
 	return out, append(spans, whole...), err
 }

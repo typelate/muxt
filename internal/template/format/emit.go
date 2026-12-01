@@ -479,7 +479,7 @@ func (e *emitter) element(el *htt.HTMLElementNode, depth, after int, open []open
 func (e *emitter) keep(start, end lex.Pos, why blame, also Also) {
 	span := keptSpan{start: int(start - e.base), end: int(end - e.base), reason: why.reason, also: also}
 	if why.at != noPlace {
-		span.at = int(why.at - e.base)
+		span.at, span.placed = int(why.at-e.base), true
 	}
 	e.regions = append(e.regions, span)
 }

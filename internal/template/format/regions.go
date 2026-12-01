@@ -17,9 +17,12 @@ type keptSpan struct {
 	also       Also
 	// at is the offset of the markup that caused the span, when it is
 	// known: inside the span, or before it when the cause is an element
-	// the browser keeps open into the span. Zero is none; a cause at the
-	// span's start is none too.
+	// the browser keeps open into the span. A cause at the span's start
+	// is not told, as the region already points there.
 	at int
+	// placed reports that at is known: 0 is a legal offset, so the zero
+	// span is one whose cause has no place.
+	placed bool
 }
 
 // placeRegions returns the regions of spans in src, in source order. A
@@ -43,7 +46,7 @@ func placeRegions(src string, spans []keptSpan) []Region {
 		reach = s.end
 		p := positionAt(src, s.start)
 		r := Region{Line: p.Line, Col: p.Col, Reason: s.reason, Verb: s.verb, Also: s.also}
-		if s.at != 0 && s.at != s.start {
+		if s.placed && s.at != s.start {
 			r.Cause = positionAt(src, s.at)
 		}
 		regions = append(regions, r)
