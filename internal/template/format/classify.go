@@ -238,7 +238,7 @@ func opaqueByNature(el *htt.HTMLElementNode, svg bool) bool {
 func opaqueReason(el *htt.HTMLElementNode, svg bool) Reason {
 	tag := strings.ToLower(el.TagName)
 	switch r := opaqueTagReason(tag); {
-	case r == ReasonRawText || r == ReasonSVGText:
+	case r != ReasonNone:
 		return r
 	case strings.Contains(tag, "-"):
 		return ReasonCustomElement

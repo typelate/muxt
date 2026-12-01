@@ -62,6 +62,11 @@ func TestSourceRegions(t *testing.T) {
 			src:  "<svg>\n<g>\nx\n</g>\n</svg>\n",
 			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonSVGText}},
 		},
+		{
+			name: "MathML token element",
+			src:  "<math>\n<mi>\nx\n</mi>\n</math>\n",
+			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonMathMLToken}},
+		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			_, got, err := format.SourceRegions("a.gohtml", tt.src)
