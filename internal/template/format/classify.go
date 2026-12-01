@@ -41,20 +41,28 @@ type classes struct {
 	why map[htt.Node]blame
 }
 
-// opaqueTagNames name the elements whose content is emitted from source
-// whatever the CSS says: raw text and RCDATA elements, and the
-// preformatted elements whose content the parser treats specially; the
-// SVG text content elements, whose whitespace SVG handles by its own
-// rules (xml:space, and SVG 1.1 deleting line breaks, turn indentation
-// after a line break into a space); and the MathML token elements, whose
-// rendering (mi auto-italic) depends on their exact characters and whose
-// whitespace implementations treat differently.
-var opaqueTagNames = map[string]bool{
-	"pre": true, "listing": true, "xmp": true, "plaintext": true, "textarea": true,
-	"script": true, "style": true, "title": true, "iframe": true,
-	"noembed": true, "noframes": true, "noscript": true,
-	"text": true, "tspan": true, "textpath": true,
-	"mi": true, "mo": true, "mn": true, "ms": true, "mtext": true, "annotation-xml": true,
+// opaqueTagReason is why a tag name is written as it is whatever the CSS
+// says, or ReasonNone for a tag that is not. It names the elements whose
+// content is emitted from source: raw text and RCDATA elements, and the
+// preformatted elements whose content the parser treats specially
+// (ReasonRawText); the SVG text content elements, whose whitespace SVG
+// handles by its own rules (xml:space, and SVG 1.1 deleting line breaks,
+// turn indentation after a line break into a space) (ReasonSVGText); and
+// the MathML token elements, whose rendering (mi auto-italic) depends on
+// their exact characters and whose whitespace implementations treat
+// differently (ReasonMathMLToken). tag is lower case.
+func opaqueTagReason(tag string) Reason {
+	switch tag {
+	case "pre", "listing", "xmp", "plaintext", "textarea",
+		"script", "style", "title", "iframe",
+		"noembed", "noframes", "noscript":
+		return ReasonRawText
+	case "text", "tspan", "textpath":
+		return ReasonSVGText
+	case "mi", "mo", "mn", "ms", "mtext", "annotation-xml":
+		return ReasonMathMLToken
+	}
+	return ReasonNone
 }
 
 // classify sorts every whitespace run under root by what the browser does
@@ -202,7 +210,7 @@ func (c *classifier) buildBranch(b *htt.BranchNode, owner htt.Node, mode analysi
 	}
 }
 
-// isOpaque reports whether el is written as it is: one of opaqueTagNames;
+// isOpaque reports whether el is written as it is: a tag opaqueTagReason names;
 // a custom element (a hyphenated name) or another shadow host
 // (isShadowHost), whose slotted text inherits shadow CSS the formatter
 // cannot see; an SVG element with
@@ -217,11 +225,11 @@ func (c *classifier) isOpaque(el *htt.HTMLElementNode, svg bool) bool {
 }
 
 // opaqueByNature reports whether el is written as it is whatever the
-// CSS says (isOpaque): one of opaqueTagNames, a custom element or other
+// CSS says (isOpaque): a tag opaqueTagReason names, a custom element or other
 // shadow host, or SVG content with text of its own.
 func opaqueByNature(el *htt.HTMLElementNode, svg bool) bool {
 	tag := strings.ToLower(el.TagName)
-	return opaqueTagNames[tag] || strings.Contains(tag, "-") || isShadowHost(el) || svg && hasText(el)
+	return opaqueTagReason(tag) != ReasonNone || strings.Contains(tag, "-") || isShadowHost(el) || svg && hasText(el)
 }
 
 // hasAttribute reports whether attrs, an element's attribute list, holds
@@ -1476,7 +1484,7 @@ var buttonScopeBarriers = map[string]bool{
 // preformatted or raw text element, or white-space other than collapse
 // or unknown.
 func preformats(el *htt.HTMLElementNode, styles analysis.Whitespaces) bool {
-	if opaqueTagNames[strings.ToLower(el.TagName)] {
+	if opaqueTagReason(strings.ToLower(el.TagName)) != ReasonNone {
 		return true
 	}
 	ws, ok := styles[el]
@@ -1863,7 +1871,7 @@ func (w *siteWalk) walk(nodes []htt.Node, ctx siteContext) {
 			switch {
 			case rawTextTags[tag]:
 				inner.verbatim, inner.why = true, ReasonCalledFromRawText
-			case opaqueTagNames[tag] || strings.Contains(tag, "-") || isShadowHost(n) || inner.svg && hasText(n):
+			case opaqueTagReason(tag) != ReasonNone || strings.Contains(tag, "-") || isShadowHost(n) || inner.svg && hasText(n):
 				inner.floor, inner.why = analysis.WhiteSpaceUnknown, ReasonCalledWhereKept
 			}
 			w.walk(n.Children, inner)
