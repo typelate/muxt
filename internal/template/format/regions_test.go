@@ -31,3 +31,26 @@ func TestPlaceRegions(t *testing.T) {
 		})
 	}
 }
+
+// TestCollapseUnread: an unread stylesheet makes the file one region
+// whether its span is a region of its own or lies inside another.
+func TestCollapseUnread(t *testing.T) {
+	const src = "ab\ncd\nef\ngh\n"
+	unread := []Region{{Line: 1, Col: 1, Reason: ReasonSheetsUnread}}
+	for _, tt := range []struct {
+		name  string
+		spans []keptSpan
+		want  []Region
+	}{
+		{"no span", nil, nil},
+		{"other reasons are kept", []keptSpan{{start: 3, end: 6, reason: ReasonRawText}}, []Region{{Line: 2, Col: 1, Reason: ReasonRawText}}},
+		{"an unread span is the file", []keptSpan{{start: 3, end: 6, reason: ReasonSheetsUnread}}, unread},
+		{"an unread span inside another region is the file", []keptSpan{{start: 3, end: 12, reason: ReasonDirective}, {start: 6, end: 9, reason: ReasonSheetsUnread}}, unread},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := collapseUnread(tt.spans, placeRegions(src, tt.spans)); !slices.Equal(got, tt.want) {
+				t.Errorf("collapseUnread(%+v) = %v, want %v", tt.spans, got, tt.want)
+			}
+		})
+	}
+}
