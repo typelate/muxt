@@ -114,9 +114,12 @@ type stylesheetResolver struct {
 }
 
 // unreadSheet records a sheet that could not be read, unless an earlier link
-// or import named it.
+// or import named it. A later link that finds the sheet Served still marks
+// the first entry Served, so whether the sheet is an error does not depend
+// on the order of its links.
 func (r *stylesheetResolver) unreadSheet(sheet UnreadSheet) {
-	if _, ok := r.reported[sheet.Reference]; ok {
+	if i, ok := r.reported[sheet.Reference]; ok {
+		r.unread[i].Served = r.unread[i].Served || sheet.Served
 		return
 	}
 	r.reported[sheet.Reference] = len(r.unread)

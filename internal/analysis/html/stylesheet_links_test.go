@@ -263,6 +263,11 @@ func TestResolveStylesheetsUnread(t *testing.T) {
 			want:   []UnreadSheet{{Reference: "/static/nope.css", Place: at(1, 1), Served: true}},
 		},
 		{
+			name:   "served and absent after a link with a rel that is an action",
+			source: "<link rel=\"{{.Rel}}\" href=\"/static/nope.css\">\n<link rel=\"stylesheet\" href=\"/static/nope.css\">",
+			want:   []UnreadSheet{{Reference: "/static/nope.css", Place: at(1, 1), Served: true}},
+		},
+		{
 			name:   "no route serves the path",
 			source: `<link rel="stylesheet" href="/other/a.css">`,
 			want:   []UnreadSheet{{Reference: "/other/a.css", Place: at(1, 1)}},
