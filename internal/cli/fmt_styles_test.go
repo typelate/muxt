@@ -45,14 +45,14 @@ func TestFormatStyles(t *testing.T) {
 		got, unread, err := formatStyles(wd, true, parse(source), nil)
 		require.NoError(t, err, "formatStyles()")
 		assert.Equal(t, htmlanalysis.WhitespaceOptions{AuthorCSSKnown: true, MissingSheets: true}, got, "formatStyles(%q)", source)
-		assert.Equal(t, []htmlanalysis.UnreadSheet{{Reference: "/static/gone.css", Place: diagnostic.Place{File: "t.gohtml", Line: 1, Column: 1}, Served: true}}, unread, "formatStyles(%q) unread", source)
+		assert.Equal(t, []htmlanalysis.UnreadSheet{{Reference: "/static/gone.css", Place: diagnostic.Place{File: "t.gohtml", Line: 1, Column: 1}, Served: true, File: filepath.Join(wd, "assets", "gone.css")}}, unread, "formatStyles(%q) unread", source)
 	})
 	t.Run("a missing import is placed in its sheet's file", func(t *testing.T) {
 		writeTestFile(t, wd, filepath.Join("assets", "main.css"), "a{}\n@import \"gone.css\";\n")
 		const source = `<link rel="stylesheet" href="/static/main.css">`
 		_, unread, err := formatStyles(wd, true, parse(source), nil)
 		require.NoError(t, err, "formatStyles()")
-		want := []htmlanalysis.UnreadSheet{{Reference: "/static/gone.css", Place: diagnostic.Place{File: filepath.Join(wd, "assets", "main.css"), Line: 2, Column: 1}, Served: true}}
+		want := []htmlanalysis.UnreadSheet{{Reference: "/static/gone.css", Place: diagnostic.Place{File: filepath.Join(wd, "assets", "main.css"), Line: 2, Column: 1}, Served: true, File: filepath.Join(wd, "assets", "gone.css")}}
 		assert.Equal(t, want, unread, "formatStyles(%q) unread", source)
 	})
 	t.Run("no package", func(t *testing.T) {

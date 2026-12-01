@@ -205,7 +205,7 @@ func TestResolveStylesheetsUnread(t *testing.T) {
 		{
 			name:   "a missing import in a style element",
 			source: "<style>\n  @import \"/static/nope.css\";</style>",
-			want:   []UnreadSheet{{Reference: "/static/nope.css", Place: at(2, 3), Served: true}},
+			want:   []UnreadSheet{{Reference: "/static/nope.css", Place: at(2, 3), Served: true, File: "web/static/nope.css"}},
 		},
 		{
 			name:   "an import of another site in a style element",
@@ -253,7 +253,7 @@ func TestResolveStylesheetsUnread(t *testing.T) {
 		{
 			name:   "a missing import in a sheet is placed in the sheet",
 			source: `<link rel="stylesheet" href="/static/app.css">`,
-			want:   []UnreadSheet{{Reference: "/static/gone.css", Place: diagnostic.Place{File: "web/static/app.css", Line: 2, Column: 1}, Served: true}},
+			want:   []UnreadSheet{{Reference: "/static/gone.css", Place: diagnostic.Place{File: "web/static/app.css", Line: 2, Column: 1}, Served: true, File: "web/static/gone.css"}},
 		},
 		{
 			name:   "an import of another site in a sheet is placed in the sheet",
@@ -263,7 +263,7 @@ func TestResolveStylesheetsUnread(t *testing.T) {
 		{
 			name:   "a missing import named by two sheets is placed in the first",
 			source: `<link rel="stylesheet" href="/static/app.css"><link rel="stylesheet" href="/static/again.css">`,
-			want:   []UnreadSheet{{Reference: "/static/gone.css", Place: diagnostic.Place{File: "web/static/app.css", Line: 2, Column: 1}, Served: true}},
+			want:   []UnreadSheet{{Reference: "/static/gone.css", Place: diagnostic.Place{File: "web/static/app.css", Line: 2, Column: 1}, Served: true, File: "web/static/gone.css"}},
 		},
 		{
 			name:   "another site",
@@ -283,22 +283,22 @@ func TestResolveStylesheetsUnread(t *testing.T) {
 		{
 			name:   "served and absent",
 			source: "<p>\n<link rel=\"stylesheet\" href=\"/static/nope.css\">",
-			want:   []UnreadSheet{{Reference: "/static/nope.css", Place: at(2, 1), Served: true}},
+			want:   []UnreadSheet{{Reference: "/static/nope.css", Place: at(2, 1), Served: true, File: "web/static/nope.css"}},
 		},
 		{
 			name:   "served through the path method and absent",
 			source: `<link rel="stylesheet" href="{{.Path.ReadStatic}}nope.css">`,
-			want:   []UnreadSheet{{Reference: "/static/nope.css", Place: at(1, 1), Served: true}},
+			want:   []UnreadSheet{{Reference: "/static/nope.css", Place: at(1, 1), Served: true, File: "web/static/nope.css"}},
 		},
 		{
 			name:   "served and absent, linked twice",
 			source: "<link rel=\"stylesheet\" href=\"/static/nope.css\">\n<link rel=\"stylesheet\" href=\"{{.Path.ReadStatic}}nope.css\">",
-			want:   []UnreadSheet{{Reference: "/static/nope.css", Place: at(1, 1), Served: true}},
+			want:   []UnreadSheet{{Reference: "/static/nope.css", Place: at(1, 1), Served: true, File: "web/static/nope.css"}},
 		},
 		{
 			name:   "served and absent after a link with a rel that is an action",
 			source: "<link rel=\"{{.Rel}}\" href=\"/static/nope.css\">\n<link rel=\"stylesheet\" href=\"/static/nope.css\">",
-			want:   []UnreadSheet{{Reference: "/static/nope.css", Place: at(1, 1), Served: true}},
+			want:   []UnreadSheet{{Reference: "/static/nope.css", Place: at(1, 1), Served: true, File: "web/static/nope.css"}},
 		},
 		{
 			name:   "no route serves the path",

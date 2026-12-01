@@ -93,6 +93,12 @@ type UnreadSheet struct {
 	// unread sheet is one no run could read, such as a sheet on another
 	// site.
 	Served bool
+	// File is where a Served sheet's file would be: its route's Directory
+	// joined with the URL path after the route's Prefix. Two packages may
+	// serve one URL path from different directories, so File, not
+	// Reference, tells whether two missing sheets are one. It is empty
+	// when the sheet is not Served or its route has no Directory.
+	File string
 }
 
 // placeAt is where pos is in tree: the file the tree was read from, or the
@@ -119,7 +125,10 @@ type stylesheetResolver struct {
 // on the order of its links.
 func (r *stylesheetResolver) unreadSheet(sheet UnreadSheet) {
 	if i, ok := r.reported[sheet.Reference]; ok {
-		r.unread[i].Served = r.unread[i].Served || sheet.Served
+		if sheet.Served {
+			r.unread[i].Served = true
+			r.unread[i].File = sheet.File
+		}
 		return
 	}
 	r.reported[sheet.Reference] = len(r.unread)
@@ -277,7 +286,7 @@ func (r *stylesheetResolver) load(ref, base string, conditional bool, at diagnos
 		r.unreadSheet(UnreadSheet{Reference: urlPath, Place: at})
 		return
 	case sheetAbsent:
-		r.unreadSheet(UnreadSheet{Reference: urlPath, Place: at, Served: true})
+		r.unreadSheet(UnreadSheet{Reference: urlPath, Place: at, Served: true, File: r.file(urlPath)})
 		return
 	}
 	r.loaded[urlPath] = len(r.sheets)
