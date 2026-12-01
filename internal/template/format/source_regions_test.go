@@ -195,6 +195,11 @@ func TestSourceRegions(t *testing.T) {
 			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonCalledWhereKept}},
 		},
 		{
+			name: "element in a branch of a define called inside pre",
+			src:  "<pre>{{template \"a\"}}</pre>\n{{define \"a\"}}\n{{if .}}\n<p>\nx\n</p>\n{{end}}\n{{end}}\n",
+			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonCalledWhereKept}},
+		},
+		{
 			name: "element of a define called inside a custom element",
 			src:  "<my-el>{{template \"a\"}}</my-el>\n{{define \"a\"}}\n<p>\nx\n</p>\n{{end}}\n",
 			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonCalledWhereKept}},
