@@ -37,6 +37,18 @@ func TestFormatSaysWhy(t *testing.T) {
 		assert.Equal(t, "page.gohtml:1:1: stylesheet \"/static/gone.css\" could not be read; elements with a class or id are left as written\n", stderr, "muxt fmt -l page.gohtml")
 	})
 
+	t.Run("a served sheet whose file is not there does not stop -w", func(t *testing.T) {
+		wd := staticAssetsModule(t)
+		const link = "<link rel=\"stylesheet\" href=\"/static/gone.css\">\n"
+		// An action's spacing is formatted whatever the CSS is.
+		writeTestFile(t, wd, "page.gohtml", link+"{{ .X }}\n")
+		_, _, err := runFormat(t, wd, "", "-w", "page.gohtml")
+		require.Error(t, err, "muxt fmt -w page.gohtml")
+		got, err := os.ReadFile(filepath.Join(wd, "page.gohtml"))
+		require.NoError(t, err, "reading page.gohtml")
+		assert.Equal(t, link+"{{.X}}\n", string(got), "page.gohtml after muxt fmt -w")
+	})
+
 	// The page is left as written, so no mode finds a difference: the
 	// exit status is the line's alone.
 	for _, args := range [][]string{{}, {"-l"}, {"-d"}, {"-w"}} {
