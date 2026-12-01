@@ -69,7 +69,7 @@ func Node(root htt.Node, opts ...Option) string {
 	if strings.Contains(src, "\r") {
 		return src
 	}
-	out, err := newFormatter(opts).format(src, root.Start(), list, nil)
+	out, _, err := newFormatter(opts).format(src, root.Start(), list, nil)
 	if err != nil {
 		return src
 	}
@@ -94,8 +94,9 @@ type formatter struct {
 }
 
 // format reindents src, the source of list starting at position base.
-// dir holds the file's muxt:fmt regions; it is nil for Node.
-func (f *formatter) format(src string, base lex.Pos, list *htt.ListNode, dir *directives) (string, error) {
+// dir holds the file's muxt:fmt regions; it is nil for Node. It also
+// returns the spans it left as written.
+func (f *formatter) format(src string, base lex.Pos, list *htt.ListNode, dir *directives) (string, []keptSpan, error) {
 	whole, bodies := ignoredSelfCloses(list, f.whitespace.Context)
 	if whole || hasUnparsedMarkup(list.Nodes) {
 		return f.actionsOnly(src, base, list, dir)
@@ -124,16 +125,18 @@ func (f *formatter) format(src string, base lex.Pos, list *htt.ListNode, dir *di
 	e := newEmitter(src, base, list, f.leftDelim, f.rightDelim, classifyModes(list, styles, modes), bodies, dir, f.nameRule())
 	e.edits = f.testEdits
 	f.renames = e.renames
-	return e.emit(list)
+	out, err := e.emit(list)
+	return out, e.regions, err
 }
 
 // actionsOnly returns src, the source of list starting at position
 // base, with only its actions printed (printToken): the whitespace
-// between them is as written.
-func (f *formatter) actionsOnly(src string, base lex.Pos, list *htt.ListNode, dir *directives) (string, error) {
+// between them is as written. It also returns the spans it left as written.
+func (f *formatter) actionsOnly(src string, base lex.Pos, list *htt.ListNode, dir *directives) (string, []keptSpan, error) {
 	e := newEmitter(src, base, list, f.leftDelim, f.rightDelim, classes{}, nil, dir, f.nameRule())
 	f.renames = e.renames
-	return e.apply()
+	out, err := e.apply()
+	return out, e.regions, err
 }
 
 // nameRule is what the emitter renames names by: KeepNames, and the
@@ -198,34 +201,47 @@ func (f *formatter) callSiteTrees(list *htt.ListNode, styles analysis.Whitespace
 // its line endings and actions. Should the printed actions not parse
 // as the source's (a formatter bug), Source returns an error.
 func Source(filename, src string, opts ...Option) (string, error) {
+	out, _, err := SourceRegions(filename, src, opts...)
+	return out, err
+}
+
+// SourceRegions formats src as Source does and also returns the regions it
+// left as written: the outermost parts, in source order, whose lines it
+// could have reindented but could not be sure a change is invisible. A
+// part whose content is on one line is no region. Lines and columns are
+// those of src with LF line endings.
+func SourceRegions(filename, src string, opts ...Option) (string, []Region, error) {
 	src = normalizeLineEndings(src)
 	f := newFormatter(opts)
 	tree, err := f.parse(filename, src)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	dir, err := scanDirectives(filename, src, tree.Root, f.leftDelim, f.rightDelim)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	if dir.startsWithWholeFile(tree.Root) {
-		return src, nil
+		return src, nil, nil
 	}
-	var out string
+	var (
+		out   string
+		spans []keptSpan
+	)
 	if hasElement(tree) {
-		out, err = f.format(src, 0, tree.Root, dir)
+		out, spans, err = f.format(src, 0, tree.Root, dir)
 	} else {
-		out, err = f.actionsOnly(src, 0, tree.Root, dir)
+		out, spans, err = f.actionsOnly(src, 0, tree.Root, dir)
 	}
 	if err != nil {
-		return "", fmt.Errorf("%s: %w", filename, err)
+		return "", nil, fmt.Errorf("%s: %w", filename, err)
 	}
 	if out != src {
 		if err := f.checkReparse(filename, tree, out); err != nil {
-			return "", err
+			return "", nil, err
 		}
 	}
-	return out, nil
+	return out, placeRegions(src, spans), nil
 }
 
 // checkReparse reports errActionChanged unless out, the formatted source

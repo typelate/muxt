@@ -56,6 +56,7 @@ type emitter struct {
 	unprinted       []string                 // names of the defines, blocks and template calls collectActions did not find a token for
 	renames         map[string]string        // name → canonical name, for the names planRenames changes
 	edits           []edit
+	regions         []keptSpan // what the emitter left as written, in the order it came to them
 }
 
 // edit replaces src[start:end], a whitespace run, with text, or, when

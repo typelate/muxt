@@ -1,0 +1,44 @@
+package format
+
+import (
+	"cmp"
+	"slices"
+	"strings"
+)
+
+// keptSpan is a part of the source, as byte offsets, that the emitter left
+// as written although a line of it could have been reindented, and why.
+// Offsets, not lines, because the emitter works in them; placeRegions
+// turns them into what a person reads.
+type keptSpan struct {
+	start, end int
+	reason     Reason
+	verb       string // the muxt:fmt verb as written, for ReasonDirective
+	also       Also
+}
+
+// placeRegions returns the regions of spans in src, in source order. A
+// span inside an earlier one is dropped, so only the outermost of nested
+// spans is a region, and of spans at one start the larger comes first;
+// two equal spans keep the one recorded first.
+func placeRegions(src string, spans []keptSpan) []Region {
+	if len(spans) == 0 {
+		return nil
+	}
+	sorted := slices.Clone(spans)
+	slices.SortStableFunc(sorted, func(a, b keptSpan) int {
+		return cmp.Or(cmp.Compare(a.start, b.start), cmp.Compare(b.end, a.end))
+	})
+	var regions []Region
+	reach := -1
+	for _, s := range sorted {
+		if s.start < reach {
+			continue
+		}
+		reach = s.end
+		line := 1 + strings.Count(src[:s.start], "\n")
+		col := s.start - (strings.LastIndexByte(src[:s.start], '\n') + 1) + 1
+		regions = append(regions, Region{Line: line, Col: col, Reason: s.reason, Verb: s.verb, Also: s.also})
+	}
+	return regions
+}
