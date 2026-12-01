@@ -8,6 +8,8 @@ import (
 	"testing/fstest"
 
 	"github.com/typelate/htt"
+
+	"github.com/typelate/muxt/internal/diagnostic"
 )
 
 func TestResolveStylesheets(t *testing.T) {
@@ -58,7 +60,7 @@ func TestResolveStylesheets(t *testing.T) {
 	} {
 		t.Run(test.source, func(t *testing.T) {
 			trees := []*htt.Tree{parseWhitespaceTree(t, "t.gohtml", test.source)}
-			sheets, missing, err := ResolveStylesheets(trees, assets)
+			sheets, missing, _, err := ResolveStylesheets(trees, assets)
 			if err != nil {
 				t.Fatalf("ResolveStylesheets(%q) error: %v", test.source, err)
 			}
@@ -83,7 +85,7 @@ func (permissionFS) Open(name string) (fs.File, error) {
 func TestResolveStylesheetsReadError(t *testing.T) {
 	const source = `<link rel="stylesheet" href="/static/x.css">`
 	trees := []*htt.Tree{parseWhitespaceTree(t, "t.gohtml", source)}
-	_, _, err := ResolveStylesheets(trees, []StaticAssets{{Prefix: "/static/", Files: permissionFS{}}})
+	_, _, _, err := ResolveStylesheets(trees, []StaticAssets{{Prefix: "/static/", Files: permissionFS{}}})
 	if !errors.Is(err, fs.ErrPermission) {
 		t.Errorf("ResolveStylesheets(%q) error = %v, want fs.ErrPermission", source, err)
 	}
@@ -141,7 +143,7 @@ func TestResolvedStylesheetsWhitespace(t *testing.T) {
 	} {
 		t.Run(test.source, func(t *testing.T) {
 			trees := []*htt.Tree{parseWhitespaceTree(t, "t.gohtml", test.source)}
-			sheets, missing, err := ResolveStylesheets(trees, assets)
+			sheets, missing, _, err := ResolveStylesheets(trees, assets)
 			if err != nil || missing {
 				t.Fatalf("ResolveStylesheets(%q) = _, %v, %v; want no missing sheet and no error", test.source, missing, err)
 			}
@@ -149,6 +151,47 @@ func TestResolvedStylesheetsWhitespace(t *testing.T) {
 			got := ComputeWhitespace(trees, WhitespaceOptions{Sheets: sheets, AuthorCSSKnown: true})[el]
 			if got != test.want {
 				t.Errorf("ComputeWhitespace(%q) with its resolved sheets [span] = %+v, want %+v", test.source, got, test.want)
+			}
+		})
+	}
+}
+
+// TestResolveStylesheetsUnread names each sheet that could not be read, once,
+// at the first link or import that names it.
+func TestResolveStylesheetsUnread(t *testing.T) {
+	assets := []StaticAssets{{Prefix: "/static/", PathMethod: "ReadStatic", Files: fstest.MapFS{}}}
+	at := func(line, column int) diagnostic.Place {
+		return diagnostic.Place{File: "t.gohtml", Line: line, Column: column}
+	}
+	for _, test := range []struct {
+		name   string
+		source string
+		want   []UnreadSheet
+	}{
+		{
+			name:   "another site",
+			source: "<p>\n  <link rel=\"stylesheet\" href=\"https://cdn.example/a.css\">",
+			want:   []UnreadSheet{{Reference: "https://cdn.example/a.css", Place: at(2, 3)}},
+		},
+		{
+			name:   "protocol-relative URL",
+			source: `<link rel="stylesheet" href="//cdn.example/a.css">`,
+			want:   []UnreadSheet{{Reference: "//cdn.example/a.css", Place: at(1, 1)}},
+		},
+		{
+			name:   "twice",
+			source: "<link rel=\"stylesheet\" href=\"https://cdn.example/a.css\">\n<link rel=\"stylesheet\" href=\"https://cdn.example/a.css\">",
+			want:   []UnreadSheet{{Reference: "https://cdn.example/a.css", Place: at(1, 1)}},
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			trees := []*htt.Tree{parseWhitespaceTree(t, "t.gohtml", test.source)}
+			_, _, unread, err := ResolveStylesheets(trees, assets)
+			if err != nil {
+				t.Fatalf("ResolveStylesheets(%q) error: %v", test.source, err)
+			}
+			if !slices.Equal(unread, test.want) {
+				t.Errorf("ResolveStylesheets(%q) unread = %+v, want %+v", test.source, unread, test.want)
 			}
 		})
 	}

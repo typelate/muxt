@@ -34,7 +34,7 @@ func formatStyles(wd string, packageLoaded bool, files, context []*htt.Tree) (ht
 			})
 		}
 	}
-	sheets, missing, err := htmlanalysis.ResolveStylesheets(slices.Concat(files, context), assets)
+	sheets, missing, _, err := htmlanalysis.ResolveStylesheets(slices.Concat(files, context), assets)
 	if err != nil {
 		return htmlanalysis.WhitespaceOptions{}, err
 	}

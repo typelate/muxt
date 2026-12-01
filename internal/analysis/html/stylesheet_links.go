@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"html"
@@ -9,8 +10,10 @@ import (
 	"strings"
 
 	"github.com/typelate/htt"
+	"github.com/typelate/htt/lex"
 
 	"github.com/typelate/muxt/internal/css/csstree"
+	"github.com/typelate/muxt/internal/diagnostic"
 )
 
 // StaticAssets is a URL prefix whose files are read from Files.
@@ -22,9 +25,9 @@ type StaticAssets struct {
 
 // ResolveStylesheets loads the stylesheets trees link to, and those the
 // loaded sheets and <style> elements @import, through assets. missing
-// reports a link or import no route resolves to a file. Each sheet's
-// Filename is its URL path. err is only a read failure other than
-// fs.ErrNotExist.
+// reports a link or import no route resolves to a file, and unread names
+// each such sheet once. Each sheet's Filename is its URL path. err is only a
+// read failure other than fs.ErrNotExist.
 //
 // A link is a link element whose static rel holds the token stylesheet.
 // Its href is static text, or an action that is exactly .Path.<PathMethod>
@@ -45,20 +48,20 @@ type StaticAssets struct {
 // which is not cascade order: ComputeWhitespace makes a tie between rules
 // of different sheets uncertain (rank.mayBeat), so the order of sheets
 // never decides a property.
-func ResolveStylesheets(trees []*htt.Tree, assets []StaticAssets) (sheets []Stylesheet, missing bool, err error) {
-	r := stylesheetResolver{assets: assets, loaded: make(map[string]int)}
+func ResolveStylesheets(trees []*htt.Tree, assets []StaticAssets) (sheets []Stylesheet, missing bool, unread []UnreadSheet, err error) {
+	r := stylesheetResolver{assets: assets, loaded: make(map[string]int), reported: make(map[string]bool)}
 	for _, t := range trees {
 		if t == nil || t.Root == nil {
 			continue
 		}
-		htt.WalkPath(t, func(_ *htt.Tree, path []htt.Node, n htt.Node) {
+		htt.WalkPath(t, func(tree *htt.Tree, path []htt.Node, n htt.Node) {
 			el, ok := n.(*htt.HTMLElementNode)
 			if !ok || r.err != nil {
 				return
 			}
 			switch strings.ToLower(el.TagName) {
 			case "link":
-				r.link(el, optionalPlace(path))
+				r.link(placeAt(tree, el.Start()), el, optionalPlace(path))
 			case "style":
 				if len(el.Children) > 0 {
 					r.imports(templateCSS(el.Children), "/", optionalPlace(path) || conditionalMedia(el))
@@ -66,25 +69,56 @@ func ResolveStylesheets(trees []*htt.Tree, assets []StaticAssets) (sheets []Styl
 			}
 		})
 		if r.err != nil {
-			return nil, false, r.err
+			return nil, false, nil, r.err
 		}
 	}
-	return r.sheets, r.missing, nil
+	return r.sheets, r.missing, r.unread, nil
+}
+
+// UnreadSheet is a stylesheet ResolveStylesheets could not read: one entry
+// per sheet, at the first link or import that names it, in the order the
+// trees are read.
+type UnreadSheet struct {
+	// Reference is the sheet as written for one no static assets route
+	// serves, and its URL path for one a route serves.
+	Reference string
+	// Place is the link or import that names the sheet.
+	Place diagnostic.Place
+}
+
+// placeAt is where pos is in tree: the file the tree was read from, or the
+// name it was parsed under when it has none.
+func placeAt(tree *htt.Tree, pos lex.Pos) diagnostic.Place {
+	p := tree.PositionAt(pos)
+	return diagnostic.Place{File: cmp.Or(tree.Filepath, p.ParseName), Line: p.Line, Column: p.Column}
 }
 
 type stylesheetResolver struct {
 	assets []StaticAssets
 	// loaded maps each URL path read to its index in sheets, or -1 when
 	// no file is there.
-	loaded  map[string]int
-	sheets  []Stylesheet
-	missing bool
-	err     error
+	loaded   map[string]int
+	sheets   []Stylesheet
+	missing  bool
+	unread   []UnreadSheet
+	reported map[string]bool // the References in unread
+	err      error
 }
 
-// link loads the stylesheet el links to; conditional reports that el is
-// somewhere the link may not apply.
-func (r *stylesheetResolver) link(el *htt.HTMLElementNode, conditional bool) {
+// unreadSheet records a sheet that could not be read, unless an earlier link
+// or import named it.
+func (r *stylesheetResolver) unreadSheet(sheet UnreadSheet) {
+	r.missing = true
+	if r.reported[sheet.Reference] {
+		return
+	}
+	r.reported[sheet.Reference] = true
+	r.unread = append(r.unread, sheet)
+}
+
+// link loads the stylesheet el links to, which is at; conditional reports
+// that el is somewhere the link may not apply.
+func (r *stylesheetResolver) link(at diagnostic.Place, el *htt.HTMLElementNode, conditional bool) {
 	var rel, href *htt.HTMLAttributeNode
 	for _, n := range el.Attr {
 		switch n := n.(type) {
@@ -130,7 +164,7 @@ func (r *stylesheetResolver) link(el *htt.HTMLElementNode, conditional bool) {
 		return
 	}
 	conditional = conditional || hasToken(relText, "alternate") || conditionalMedia(el)
-	r.load(ref, "/", conditional)
+	r.load(ref, "/", conditional, at)
 }
 
 // href returns the URL reference an href value names.
@@ -186,10 +220,10 @@ func (r *stylesheetResolver) pathMethod(action *htt.ActionNode) (StaticAssets, b
 // load reads the sheet ref names, relative to base, and the sheets it
 // imports. A sheet loaded before as conditional becomes unconditional
 // when this way to it is, and so do the sheets it imports unconditionally.
-func (r *stylesheetResolver) load(ref, base string, conditional bool) {
+func (r *stylesheetResolver) load(ref, base string, conditional bool, at diagnostic.Place) {
 	urlPath, ok := resolveStylesheetURL(ref, base)
 	if !ok {
-		r.missing = true
+		r.unreadSheet(UnreadSheet{Reference: ref, Place: at})
 		return
 	}
 	if i, ok := r.loaded[urlPath]; ok {
@@ -269,7 +303,7 @@ func (r *stylesheetResolver) imports(css cssText, base string, conditional bool)
 			r.missing = true
 			continue
 		}
-		r.load(target, base, conditional || isCondition(condition))
+		r.load(target, base, conditional || isCondition(condition), diagnostic.Place{})
 	}
 }
 
