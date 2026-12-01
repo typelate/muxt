@@ -290,15 +290,21 @@ const (
 	sheetAbsent                      // a route serves the path and the file is not there
 )
 
-// read returns the file the route with the longest matching prefix serves
-// at urlPath.
-func (r *stylesheetResolver) read(urlPath string) (string, sheetOutcome, error) {
+// route returns the route with the longest prefix of urlPath, or nil.
+func (r *stylesheetResolver) route(urlPath string) *StaticAssets {
 	var route *StaticAssets
 	for i, assets := range r.assets {
 		if strings.HasPrefix(urlPath, assets.Prefix) && (route == nil || len(assets.Prefix) > len(route.Prefix)) {
 			route = &r.assets[i]
 		}
 	}
+	return route
+}
+
+// read returns the file the route with the longest matching prefix serves
+// at urlPath.
+func (r *stylesheetResolver) read(urlPath string) (string, sheetOutcome, error) {
+	route := r.route(urlPath)
 	if route == nil {
 		return "", sheetNoRoute, nil
 	}
