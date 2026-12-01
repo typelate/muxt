@@ -242,6 +242,8 @@ func opaqueReason(el *htt.HTMLElementNode) Reason {
 		return r
 	case strings.Contains(tag, "-"):
 		return ReasonCustomElement
+	case isShadowHost(el):
+		return ReasonShadowHost
 	}
 	return ReasonNone
 }

@@ -42,6 +42,16 @@ func TestSourceRegions(t *testing.T) {
 			src:  "<my-el>\n<script>\nx\n</script>\n</my-el>\n",
 			want: []format.Region{{Line: 1, Col: 1, Reason: format.ReasonCustomElement}},
 		},
+		{
+			name: "customized built-in element",
+			src:  "<div>\n<p is=\"fancy-p\">\nx\n</p>\n</div>\n",
+			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonShadowHost}},
+		},
+		{
+			name: "host of a declarative shadow root",
+			src:  "<div>\n<div>\n<template shadowrootmode=\"open\">\nx\n</template>\n</div>\n</div>\n",
+			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonShadowHost}},
+		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			_, got, err := format.SourceRegions("a.gohtml", tt.src)
