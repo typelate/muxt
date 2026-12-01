@@ -51,6 +51,15 @@ func TestFormatNotesUnembeddedFile(t *testing.T) {
 		require.NoError(t, err, "muxt fmt -l page.gohtml")
 		assert.Equal(t, fmt.Sprintf(note, "page.gohtml"), stderr, "muxt fmt -l page.gohtml")
 	})
+
+	t.Run("two files say it once", func(t *testing.T) {
+		wd := unembeddedModule(t)
+		writeTestFile(t, wd, "a.gohtml", "<div class=\"code\">{{.X}}</div>\n")
+		writeTestFile(t, wd, "b.gohtml", "<div id=\"code\">{{.X}}</div>\n")
+		_, stderr, err := runFormat(t, wd, "", "-l", "a.gohtml", "b.gohtml")
+		require.NoError(t, err, "muxt fmt -l a.gohtml b.gohtml")
+		assert.Equal(t, fmt.Sprintf(note, "a.gohtml"), stderr, "muxt fmt -l a.gohtml b.gohtml")
+	})
 }
 
 // TestFormatSaysWhy states what muxt fmt prints when it cannot read the
