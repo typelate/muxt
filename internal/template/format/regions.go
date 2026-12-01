@@ -15,6 +15,10 @@ type keptSpan struct {
 	reason     Reason
 	verb       string // the muxt:fmt verb as written, for ReasonDirective
 	also       Also
+	// at is the offset of the markup that caused the span, when it is
+	// known and not the span's start. Zero is none: a cause is inside its
+	// span, so offset 0 could only be a start.
+	at int
 }
 
 // placeRegions returns the regions of spans in src, in source order. A
@@ -36,11 +40,22 @@ func placeRegions(src string, spans []keptSpan) []Region {
 			continue
 		}
 		reach = s.end
-		line := 1 + strings.Count(src[:s.start], "\n")
-		col := s.start - (strings.LastIndexByte(src[:s.start], '\n') + 1) + 1
-		regions = append(regions, Region{Line: line, Col: col, Reason: s.reason, Verb: s.verb, Also: s.also})
+		p := positionAt(src, s.start)
+		r := Region{Line: p.Line, Col: p.Col, Reason: s.reason, Verb: s.verb, Also: s.also}
+		if s.at > s.start && s.at < s.end {
+			r.Cause = positionAt(src, s.at)
+		}
+		regions = append(regions, r)
 	}
 	return regions
+}
+
+// positionAt is the line and column of the byte offset at in src.
+func positionAt(src string, at int) Position {
+	return Position{
+		Line: 1 + strings.Count(src[:at], "\n"),
+		Col:  at - (strings.LastIndexByte(src[:at], '\n') + 1) + 1,
+	}
 }
 
 // collapseUnread returns the one region at 1:1 with ReasonSheetsUnread when

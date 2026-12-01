@@ -198,7 +198,7 @@ func (e *emitter) list(key htt.Node, children []htt.Node, depth, closeDepth int,
 		// Its call sites keep every run as written, so nothing needs
 		// freezing, but the body is left as written all the same.
 		span := e.ownerSpan(key)
-		e.keep(span.Start(), span.End(), e.cls.why[key].reason, AlsoNone)
+		e.keep(span.Start(), span.End(), e.cls.why[key], AlsoNone)
 	}
 	for i, item := range items {
 		if el, ok := item.(*htt.HTMLElementNode); ok {
@@ -384,7 +384,7 @@ func (e *emitter) item(n htt.Node, depth, after int, open []openOptional, frozen
 			// Only a define with a line to reindent is a region: leftWhole
 			// is the same test.
 			if e.spansLines(n.Start(), n.End()) {
-				e.keep(n.Start(), n.End(), why, AlsoNone)
+				e.keep(n.Start(), n.End(), blame{reason: why, at: noPlace}, AlsoNone)
 			}
 			return
 		}
@@ -435,7 +435,7 @@ func (e *emitter) element(el *htt.HTMLElementNode, depth, after int, open []open
 		// like any other, since nothing between attributes is rendered.
 		if !frozen {
 			if e.spansLines(el.AttrEnd, elementEnd(el)) {
-				e.keep(el.Start(), elementEnd(el), e.cls.why[el].reason, AlsoNone)
+				e.keep(el.Start(), elementEnd(el), e.cls.why[el], AlsoNone)
 			} else {
 				e.startTag(el, depth)
 			}
@@ -472,13 +472,17 @@ func (e *emitter) element(el *htt.HTMLElementNode, depth, after int, open []open
 // keep records src[start:end] as left as written for why, with what else
 // the cause keeps. A span with no reason is recorded too, so a decision
 // site that forgot its reason shows (TestCorpusRegionsHaveReasons).
-func (e *emitter) keep(start, end lex.Pos, why Reason, also Also) {
-	e.regions = append(e.regions, keptSpan{start: int(start - e.base), end: int(end - e.base), reason: why, also: also})
+func (e *emitter) keep(start, end lex.Pos, why blame, also Also) {
+	span := keptSpan{start: int(start - e.base), end: int(end - e.base), reason: why.reason, also: also}
+	if why.at != noPlace {
+		span.at = int(why.at - e.base)
+	}
+	e.regions = append(e.regions, span)
 }
 
 // keepFrozen records what freezes a list as left as written.
 func (e *emitter) keepFrozen(c *frozenCause, also Also) {
-	e.keep(c.start, c.end, c.blame.reason, also)
+	e.keep(c.start, c.end, c.blame, also)
 }
 
 // alsoSiblings is AlsoSiblings when c, an unsure element, keeps a sibling
