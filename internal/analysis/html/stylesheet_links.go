@@ -125,6 +125,7 @@ func (r *stylesheetResolver) unreadSheet(sheet UnreadSheet) {
 // that el is somewhere the link may not apply.
 func (r *stylesheetResolver) link(at diagnostic.Place, el *htt.HTMLElementNode, conditional bool) {
 	var rel, href *htt.HTMLAttributeNode
+	var dynamic string // what makes the link unknowable, as written
 	for _, n := range el.Attr {
 		switch n := n.(type) {
 		case *htt.HTMLAttributeNode:
@@ -134,8 +135,7 @@ func (r *stylesheetResolver) link(at diagnostic.Place, el *htt.HTMLElementNode, 
 			name := staticAttrName(n)
 			switch {
 			case name == "":
-				r.missing = true // a dynamic name may be rel or href
-				return
+				dynamic = cmp.Or(dynamic, written(n.Key)) // a dynamic name may be rel or href
 			case strings.EqualFold(name, "rel") && rel == nil:
 				rel = n
 			case strings.EqualFold(name, "href") && href == nil:
@@ -145,16 +145,26 @@ func (r *stylesheetResolver) link(at diagnostic.Place, el *htt.HTMLElementNode, 
 			}
 		case *htt.CommentNode:
 		default:
-			r.missing = true // an action may add a rel or an href
-			return
+			dynamic = cmp.Or(dynamic, written([]htt.Node{n})) // an action may add a rel or an href
 		}
+	}
+	unread := func(fallback string) {
+		reference := fallback
+		if href != nil {
+			reference = cmp.Or(written(href.Value), fallback)
+		}
+		r.unreadSheet(UnreadSheet{Reference: reference, Place: at})
+	}
+	if dynamic != "" {
+		unread(dynamic)
+		return
 	}
 	if rel == nil {
 		return
 	}
 	relText, action, ok := attrValue(rel.Value)
 	if !ok || action != nil {
-		r.missing = true
+		unread(written(rel.Value))
 		return
 	}
 	if !hasToken(relText, "stylesheet") || href == nil {
@@ -162,7 +172,7 @@ func (r *stylesheetResolver) link(at diagnostic.Place, el *htt.HTMLElementNode, 
 	}
 	ref, ok := r.href(href.Value)
 	if !ok {
-		r.missing = true
+		unread("")
 		return
 	}
 	if ref == "" {
@@ -170,6 +180,16 @@ func (r *stylesheetResolver) link(at diagnostic.Place, el *htt.HTMLElementNode, 
 	}
 	conditional = conditional || hasToken(relText, "alternate") || conditionalMedia(el)
 	r.load(ref, "/", conditional, at)
+}
+
+// written is the text of nodes as written, an attribute value without its
+// quotes, on one line.
+func written(nodes []htt.Node) string {
+	var sb strings.Builder
+	for _, n := range nodes {
+		sb.WriteString(n.String())
+	}
+	return strings.Join(strings.Fields(unquoteAttrValue([]byte(sb.String()))), " ")
 }
 
 // href returns the URL reference an href value names.
@@ -239,16 +259,20 @@ func (r *stylesheetResolver) load(ref, base string, conditional bool, at diagnos
 		return
 	}
 	r.loaded[urlPath] = -1
-	text, ok, absent, err := r.read(urlPath)
+	text, outcome, err := r.read(urlPath)
 	if err != nil {
 		r.err = err
 		return
 	}
-	if !ok {
-		r.missing = true
-		if absent {
-			r.unreadSheet(UnreadSheet{Reference: urlPath, Place: at, Served: true})
-		}
+	switch outcome {
+	case sheetNoRoute:
+		r.unreadSheet(UnreadSheet{Reference: ref, Place: at})
+		return
+	case sheetLeftOut:
+		r.unreadSheet(UnreadSheet{Reference: urlPath, Place: at})
+		return
+	case sheetAbsent:
+		r.unreadSheet(UnreadSheet{Reference: urlPath, Place: at, Served: true})
 		return
 	}
 	r.loaded[urlPath] = len(r.sheets)
@@ -256,10 +280,19 @@ func (r *stylesheetResolver) load(ref, base string, conditional bool, at diagnos
 	r.imports(cssText{text: text}, urlPath, conditional)
 }
 
+// sheetOutcome says why a sheet was or was not read from a route.
+type sheetOutcome uint8
+
+const (
+	sheetRead    sheetOutcome = iota // the file is read
+	sheetNoRoute                     // no route serves the path
+	sheetLeftOut                     // a route serves the path, which names a directory or a name go:embed leaves out
+	sheetAbsent                      // a route serves the path and the file is not there
+)
+
 // read returns the file the route with the longest matching prefix serves
-// at urlPath; ok is false when it serves none. absent reports that the
-// route serves the path and the file is not there.
-func (r *stylesheetResolver) read(urlPath string) (text string, ok, absent bool, err error) {
+// at urlPath.
+func (r *stylesheetResolver) read(urlPath string) (string, sheetOutcome, error) {
 	var route *StaticAssets
 	for i, assets := range r.assets {
 		if strings.HasPrefix(urlPath, assets.Prefix) && (route == nil || len(assets.Prefix) > len(route.Prefix)) {
@@ -267,32 +300,32 @@ func (r *stylesheetResolver) read(urlPath string) (text string, ok, absent bool,
 		}
 	}
 	if route == nil {
-		return "", false, false, nil
+		return "", sheetNoRoute, nil
 	}
 	name := strings.TrimPrefix(urlPath, route.Prefix)
 	if name == "" || !fs.ValidPath(name) {
-		return "", false, false, nil
+		return "", sheetLeftOut, nil
 	}
 	for element := range strings.SplitSeq(name, "/") {
 		if strings.HasPrefix(element, ".") || strings.HasPrefix(element, "_") {
-			return "", false, false, nil
+			return "", sheetLeftOut, nil
 		}
 	}
 	info, err := fs.Stat(route.Files, name)
 	if errors.Is(err, fs.ErrNotExist) {
-		return "", false, true, nil
+		return "", sheetAbsent, nil
 	}
 	if err != nil {
-		return "", false, false, fmt.Errorf("reading stylesheet %s: %w", urlPath, err)
+		return "", sheetRead, fmt.Errorf("reading stylesheet %s: %w", urlPath, err)
 	}
 	if info.IsDir() {
-		return "", false, false, nil
+		return "", sheetLeftOut, nil
 	}
 	data, err := fs.ReadFile(route.Files, name)
 	if err != nil {
-		return "", false, false, fmt.Errorf("reading stylesheet %s: %w", urlPath, err)
+		return "", sheetRead, fmt.Errorf("reading stylesheet %s: %w", urlPath, err)
 	}
-	return string(data), true, false, nil
+	return string(data), sheetRead, nil
 }
 
 // imports loads the sheets css imports; base is the URL of its sheet, and

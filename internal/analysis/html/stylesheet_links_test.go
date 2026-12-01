@@ -159,7 +159,9 @@ func TestResolvedStylesheetsWhitespace(t *testing.T) {
 // TestResolveStylesheetsUnread names each sheet that could not be read, once,
 // at the first link or import that names it.
 func TestResolveStylesheetsUnread(t *testing.T) {
-	assets := []StaticAssets{{Prefix: "/static/", PathMethod: "ReadStatic", Files: fstest.MapFS{}}}
+	assets := []StaticAssets{{Prefix: "/static/", PathMethod: "ReadStatic", Files: fstest.MapFS{
+		"parts/b.css": &fstest.MapFile{Data: []byte(`p{}`)},
+	}}}
 	at := func(line, column int) diagnostic.Place {
 		return diagnostic.Place{File: "t.gohtml", Line: line, Column: column}
 	}
@@ -197,6 +199,51 @@ func TestResolveStylesheetsUnread(t *testing.T) {
 			name:   "served and absent, linked twice",
 			source: "<link rel=\"stylesheet\" href=\"/static/nope.css\">\n<link rel=\"stylesheet\" href=\"{{.Path.ReadStatic}}nope.css\">",
 			want:   []UnreadSheet{{Reference: "/static/nope.css", Place: at(1, 1), Served: true}},
+		},
+		{
+			name:   "no route serves the path",
+			source: `<link rel="stylesheet" href="/other/a.css">`,
+			want:   []UnreadSheet{{Reference: "/other/a.css", Place: at(1, 1)}},
+		},
+		{
+			name:   "a directory",
+			source: `<link rel="stylesheet" href="/static/parts">`,
+			want:   []UnreadSheet{{Reference: "/static/parts", Place: at(1, 1)}},
+		},
+		{
+			name:   "a name go:embed leaves out",
+			source: `<link rel="stylesheet" href="/static/_draft.css">`,
+			want:   []UnreadSheet{{Reference: "/static/_draft.css", Place: at(1, 1)}},
+		},
+		{
+			name:   "the assets path alone",
+			source: `<link rel="stylesheet" href="/static/">`,
+			want:   []UnreadSheet{{Reference: "/static/", Place: at(1, 1)}},
+		},
+		{
+			name:   "an href that is an action",
+			source: `<link rel="stylesheet" href="{{.CSS}}">`,
+			want:   []UnreadSheet{{Reference: "{{.CSS}}", Place: at(1, 1)}},
+		},
+		{
+			name:   "an action other than the assets path call",
+			source: `<link rel="stylesheet" href="{{.Path.ReadStatic | printf "%s"}}x.css">`,
+			want:   []UnreadSheet{{Reference: `{{.Path.ReadStatic | printf "%s"}}x.css`, Place: at(1, 1)}},
+		},
+		{
+			name:   "a rel that is an action",
+			source: `<link rel="{{.Rel}}" href="/static/x.css">`,
+			want:   []UnreadSheet{{Reference: "/static/x.css", Place: at(1, 1)}},
+		},
+		{
+			name:   "a rel that is an action and no href",
+			source: `<link rel="{{.Rel}}">`,
+			want:   []UnreadSheet{{Reference: "{{.Rel}}", Place: at(1, 1)}},
+		},
+		{
+			name:   "an action among the attributes",
+			source: `<link {{if .X}}rel="stylesheet"{{end}} href="/static/x.css">`,
+			want:   []UnreadSheet{{Reference: "/static/x.css", Place: at(1, 1)}},
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
