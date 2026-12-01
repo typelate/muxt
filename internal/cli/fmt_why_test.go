@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -24,6 +25,32 @@ func staticAssetsModule(t *testing.T) string {
 	writeTestFile(t, wd, filepath.Join("assets", "app.css"), ".code{white-space:pre}\n")
 	writeTestFile(t, wd, "template_routes.go", header.Format([]string{"--input-static-assets-directory=assets", "--output-static-assets-path=/static"}, "v1")+"package m\n")
 	return wd
+}
+
+// unembeddedModule writes a module whose package embeds layout.gohtml
+// alone, so no file written beside it is embedded, and returns its
+// directory.
+func unembeddedModule(t *testing.T) string {
+	t.Helper()
+	wd := t.TempDir()
+	writeTestFile(t, wd, "go.mod", "module example.com/m\n\ngo 1.22\n")
+	writeTestFile(t, wd, "t.go", "package m\n\nimport \"embed\"\n\n//go:embed layout.gohtml\nvar f embed.FS\n")
+	writeTestFile(t, wd, "layout.gohtml", "<p>{{.X}}</p>\n")
+	return wd
+}
+
+// TestFormatNotesUnembeddedFile states the note for a file no Go package
+// embeds: its class and id are matched against no stylesheet muxt knows of.
+func TestFormatNotesUnembeddedFile(t *testing.T) {
+	const note = "warning: %s: no Go package embeds this file; elements with a class or id are left as written\n"
+
+	t.Run("a file with a class", func(t *testing.T) {
+		wd := unembeddedModule(t)
+		writeTestFile(t, wd, "page.gohtml", "<div class=\"code\">{{.X}}</div>\n")
+		_, stderr, err := runFormat(t, wd, "", "-l", "page.gohtml")
+		require.NoError(t, err, "muxt fmt -l page.gohtml")
+		assert.Equal(t, fmt.Sprintf(note, "page.gohtml"), stderr, "muxt fmt -l page.gohtml")
+	})
 }
 
 // TestFormatSaysWhy states what muxt fmt prints when it cannot read the

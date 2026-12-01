@@ -693,6 +693,24 @@ func scanAttributes(el *htt.HTMLElementNode) (style []cssDeclaration, named, opa
 	return style, named, false
 }
 
+// NamedElement returns the first element of tree, in source order, that has a
+// class or id by the test ComputeWhitespace applies, or nil. Such an element
+// is unknown unless the author CSS is known to be all of it, so a command
+// can tell a file where that matters from one where it does not.
+func NamedElement(tree *htt.Tree) *htt.HTMLElementNode {
+	var found *htt.HTMLElementNode
+	htt.WalkPath(tree, func(_ *htt.Tree, _ []htt.Node, n htt.Node) {
+		el, ok := n.(*htt.HTMLElementNode)
+		if !ok || found != nil {
+			return
+		}
+		if _, named, _ := scanAttributes(el); named {
+			found = el
+		}
+	})
+	return found
+}
+
 // conditionalAttributes reports whether the attributes in the branches of n
 // leave the element's style to the cascade (they may not add a style
 // attribute or an attribute whose name is an action), and whether they may

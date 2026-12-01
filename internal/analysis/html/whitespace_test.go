@@ -414,3 +414,32 @@ func callSitesBenchmarkInput(tb testing.TB) ([]*htt.Tree, WhitespaceOptions) {
 	}
 	return []*htt.Tree{tree}, WhitespaceOptions{AuthorCSSKnown: true, Sheets: []Stylesheet{{Filename: "site.css", Text: css.String()}}}
 }
+
+func TestNamedElement(t *testing.T) {
+	for _, test := range []struct {
+		source string
+		want   string // the tag name of the element found, or ""
+	}{
+		{source: `<div></div>`},
+		{source: `<div class="a"></div>`, want: "div"},
+		{source: `<p><span id="a"></span></p>`, want: "span"},
+		{source: `<p class="a"><span id="a"></span></p>`, want: "p"},
+		{source: `<div class=""></div>`},
+		{source: `<div class="{{.C}}"></div>`, want: "div"},
+		{source: `<div {{if .X}}class="a"{{end}}></div>`, want: "div"},
+		{source: `{{define "x"}}<b id="a"></b>{{end}}`, want: "b"},
+		{source: `{{.X}}`},
+	} {
+		tree, err := htt.ParseTree("t.gohtml", "t.gohtml", test.source, nil, lex.NewOptions())
+		if err != nil {
+			t.Fatalf("ParseTree(%q) error = %v", test.source, err)
+		}
+		got := ""
+		if el := NamedElement(tree); el != nil {
+			got = el.TagName
+		}
+		if got != test.want {
+			t.Errorf("NamedElement(%q) = %q, want %q", test.source, got, test.want)
+		}
+	}
+}

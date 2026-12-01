@@ -85,6 +85,7 @@ type formatRun struct {
 	names          map[string]keptNames   // by package directory (namesKept)
 	firstPass      map[*formatFile]formatResult
 	said           map[string]bool // sheets sayUnread named, by reference: one line per sheet per run
+	noted          bool            // noteUnembedded has said it
 	failed         bool
 }
 
@@ -144,6 +145,22 @@ func (r *formatRun) sayUnread(f *formatFile, unread []htmlanalysis.UnreadSheet) 
 		}
 		_ = writeWarning(r.stderr, d)
 	}
+}
+
+// noteUnembedded says once per run that no Go package embeds f, when f
+// holds an element whose class or id that matters for: the stylesheets
+// that style it are unknown. A file with none is formatted in full, and
+// standard input says nothing.
+func (r *formatRun) noteUnembedded(f *formatFile, pkg formatPackage) {
+	if r.noted || f.dir == "" || pkg.keys[f.key] || f.tree == nil || htmlanalysis.NamedElement(f.tree) == nil {
+		return
+	}
+	r.noted = true
+	_ = writeWarning(r.stderr, diagnostic.Diagnostic{
+		Severity: diagnostic.Warning,
+		Place:    diagnostic.Place{File: f.name},
+		Message:  "no Go package embeds this file; elements with a class or id are left as written",
+	})
 }
 
 // readFiles reads the files paths name, walking directories for
@@ -291,6 +308,7 @@ func (r *formatRun) formatSource(f *formatFile, all []*formatFile, keep func(str
 		// A package that fails to load, or a template that cannot be read or
 		// parsed, is reported on its own and may link any sheet.
 		r.sayUnread(f, unread)
+		r.noteUnembedded(f, pkg)
 	}
 	styles.MissingSheets = styles.MissingSheets || contextBroken
 	out, err := format.Source(f.name, string(f.source), format.Styles(styles), format.KeepNames(keep))
