@@ -38,9 +38,9 @@ A path that is a file is formatted whatever its extension. A path that is a dire
 | Status | When |
 |---|---|
 | `0` | Every file was read, parsed and formatted. |
-| `1` | A file could not be read or parsed, a file's Go package loaded with errors, a [`muxt:fmt`](../../how-to/keep-template-formatting.md) comment is not valid, standard input could not be read, the command line is wrong (`-w` with no path), or `-l` or `-d` found a file that would change. |
+| `1` | A file could not be read or parsed, a file's Go package loaded with errors, a [`muxt:fmt`](../../how-to/keep-template-formatting.md) comment is not valid, a stylesheet that a static assets route serves is not there ([Stylesheets it could not read](#stylesheets-it-could-not-read)), standard input could not be read, the command line is wrong (`-w` with no path), or `-l` or `-d` found a file that would change. |
 
-A problem with one file is printed on stderr and the other files are still formatted. A template that does not parse is reported as `file:line:col: message` and left unchanged ([err_fmt_parse.txt](../../../cmd/muxt/testdata/err_fmt_parse.txt)). A path that does not exist is reported as the error opening it ([err_fmt_missing_file.txt](../../../cmd/muxt/testdata/err_fmt_missing_file.txt)).
+A warning never changes the exit status. A problem with one file is printed on stderr and the other files are still formatted. A template that does not parse is reported as `file:line:col: message` and left unchanged ([err_fmt_parse.txt](../../../cmd/muxt/testdata/err_fmt_parse.txt)). A path that does not exist is reported as the error opening it ([err_fmt_missing_file.txt](../../../cmd/muxt/testdata/err_fmt_missing_file.txt)).
 
 ## What it changes
 
@@ -149,7 +149,7 @@ When `muxt fmt` cannot be sure a change is invisible, it leaves the whole elemen
 - Text of `script`, `style`, `textarea`, `title`, `pre`, `iframe`, `noembed`, `noframes`, `noscript`, `listing`, `xmp`, `plaintext` and other raw text elements. Every byte after `>` up to the closing tag counts, including a line break the parser drops.
 - Any element whose computed `white-space` preserves whitespace (`pre`, `pre-wrap`, `break-spaces`), and everything inside it. Under `pre-line` the whitespace is re-indented but the number of line breaks is kept exactly.
 - Elements whose CSS it cannot see. A rule that sets `white-space`, `white-space-collapse` or `all` and might match the element makes it unknown, as does a stylesheet that could not be loaded or a `style` attribute that contains an action. So does such a rule inside `@media`, `@supports`, `@container` or `@layer` that could give the element a different `white-space`, or an `all: revert`. `all: unset` and `all: initial` keep the element collapsing, so it is still re-indented ([whitespace_test.go](../../../internal/analysis/html/whitespace_test.go)). A class that no such rule names is harmless when a package is loaded: display (block or inline) does not matter, only `white-space` does.
-- Every element with a `class` or `id`, when no Go package is loaded for the file (standard input, or a file outside a module or outside any embedding package). Author CSS is unknown there, even next to a `<style>` element, since that may not be all the CSS ([reference_fmt_stdin_style.txt](../../../cmd/muxt/testdata/reference_fmt_stdin_style.txt)).
+- Every element with a `class` or `id`, when no Go package embeds the file (standard input, a file outside a module, a file in a directory with no Go package, or one beside a package that embeds other files). Author CSS is unknown there, even next to a `<style>` element, since that may not be all the CSS. Apart from standard input, `fmt` prints a note ([Files no package embeds](#files-no-package-embeds), [reference_fmt_stdin_style.txt](../../../cmd/muxt/testdata/reference_fmt_stdin_style.txt)).
 - Custom elements (a tag name with a hyphen, or an `is=` attribute) and declarative shadow hosts (an element with a `<template shadowrootmode>` child), because script or the shadow tree may restyle them.
 - Text inside SVG (`text`, `tspan`, `textPath`, and any SVG element with text or an action of its own) and MathML token elements (`mi`, `mo`, `mn`, `ms`, `mtext`, `annotation-xml`), because those do not follow the HTML collapsing rules.
 - Misnested markup that the browser moves or repairs (a stray `</p>`, table content foster-parented out of its table, an unclosed `pre` held open past an end tag). The gap goes to the most preserving of the elements it could belong to ([misnested.txtar](../../../internal/template/format/testdata/misnested.txtar), [unclosed_p.txtar](../../../internal/template/format/testdata/unclosed_p.txtar)). A dropped tag (an `<html>`, `<head>` or `<body>` in a define whose caller writes text first) or a foster-parented element is left as written when a white-space rule with a combinator may match it or its descendants differently in the browser's tree. For a dropped tag, a rule whose values all collapse (`normal`, `nowrap`) does not count where the elements it may match collapse without it: matched or not, they collapse ([unsure_match.txtar](../../../internal/template/format/testdata/unsure_match.txtar)). A rule with a preserving value always counts, even on an element that preserves without it, and a foster-parented element is left as written under either kind of rule.
@@ -170,13 +170,36 @@ CSS decides whether an element is block or inline and whether it preserves white
 
 The route is recorded in the header of the generated file. A `href` under the `--output-static-assets-path`, written out or as `{{.Path.ReadStatic}}app.css`, is read from the `--input-static-assets-directory`, and so is each sheet it imports from there ([Static assets](generate.md#static-assets), [reference_static_files_fmt.txt](../../../cmd/muxt/testdata/reference_static_files_fmt.txt)).
 
-A stylesheet anywhere else cannot be read: another site, a path no static assets route serves, or a file that is not there. Then author CSS is unknown for the whole template set, and every element that a rule could affect is left as written.
+A stylesheet anywhere else cannot be read: another site, a path no static assets route serves, or a file that is not there. Then author CSS is unknown for the whole template set, and every element is left as written, with or without a class or id.
 
 The templates of a package are all read, even when only one is named, because a layout may link the sheet that styles a partial. They are the files the package embeds with `//go:embed` whose names end in `.gohtml`, `.html`, `.htm`, `.tmpl` or `.gotmpl` ([reference_static_files_fmt_html_context.txt](../../../cmd/muxt/testdata/reference_static_files_fmt_html_context.txt)), and the other files of the run in the same directory. Other embedded files are not read. When one of the templates cannot be read or parsed, author CSS is unknown, the named file is left as written, and the unreadable one is reported with exit status `1` ([reference_static_files_fmt_unreadable_context.txt](../../../cmd/muxt/testdata/reference_static_files_fmt_unreadable_context.txt), [reference_static_files_fmt_broken_context.txt](../../../cmd/muxt/testdata/reference_static_files_fmt_broken_context.txt)).
 
 When the package itself loads with errors, such as a `//go:embed` pattern that matches no file, the templates it embeds may be incomplete. Author CSS is unknown, and the load error is reported once, with exit status `1` ([err_fmt_package_load.txt](../../../cmd/muxt/testdata/err_fmt_package_load.txt)).
 
 CSS is per package. A template in another directory belongs to another package, and its `<style>` elements and links do not apply, even when both directories are formatted in one run ([reference_fmt_package_per_directory.txt](../../../cmd/muxt/testdata/reference_fmt_package_per_directory.txt)).
+
+### Stylesheets it could not read
+
+For each stylesheet it could not read, `fmt` prints one line on stderr per run, at the first `<link>` or `@import` that names it, as `file:line:col`. An `@import` in a sheet is placed in that sheet's file. The sheet is named as written in the template (`/styles.css`, `https://cdn.example/site.css`, `{{.CSS}}`), or by its resolved path when a static assets route serves it.
+
+| Sheet | Line | Exit status |
+|---|---|---|
+| Served by a static assets route, file not there | `file:line:col: stylesheet "X" could not be read; elements are left as written` | `1` |
+| Anywhere else | `warning: file:line:col: stylesheet "X" could not be read; elements are left as written` | unchanged |
+
+A file is still formatted, listed, diffed or written as it would be without the line, and the status applies after every file has been handled ([err_fmt_served_stylesheet_missing.txt](../../../cmd/muxt/testdata/err_fmt_served_stylesheet_missing.txt), [reference_static_files_fmt_unresolved.txt](../../../cmd/muxt/testdata/reference_static_files_fmt_unresolved.txt)).
+
+"Anywhere else" includes another site, a path no static assets route serves, a directory, a file `//go:embed` leaves out, and a `<link>` whose `rel` or `href` is an action other than the assets path call; the line names its `href`. A file outside any package that links such a sheet gets this warning and the note below. Standard input prints no stylesheet line. A package that failed to load, or a template that could not be read or parsed, prints its own error instead ([stylesheet_links_test.go](../../../internal/analysis/html/stylesheet_links_test.go), [fmt_why_test.go](../../../internal/cli/fmt_why_test.go)).
+
+### Files no package embeds
+
+For the first file of a run that no Go package embeds and that holds an element with a `class` or `id`, `fmt` prints once:
+
+```text
+warning: file: no Go package embeds this file; elements with a class or id are left as written
+```
+
+A file outside a module, one in a directory with no Go package, and one beside a package that embeds other files are all such files. A file with no such element is formatted in full and gets no note ([reference_fmt_outside_package.txt](../../../cmd/muxt/testdata/reference_fmt_outside_package.txt), [reference_fmt_unembedded_file.txt](../../../cmd/muxt/testdata/reference_fmt_unembedded_file.txt)).
 
 ## Which package a file belongs to
 
@@ -199,13 +222,13 @@ When walking a directory, `muxt fmt` skips a file whose first non-blank line is 
 
 ## Migrating a project
 
-A project that serves its stylesheets by hand (an `http.FileServerFS` registered on the mux beside `TemplateRoutes`) hides them from `fmt`: no `<link rel="stylesheet">` resolves, so author CSS is unknown and all of the file's markup is left as written. Let `muxt generate` serve the directory instead:
+A project that serves its stylesheets by hand (an `http.FileServerFS` registered on the mux beside `TemplateRoutes`) hides them from `fmt`: no `<link rel="stylesheet">` resolves, so author CSS is unknown and all of the file's markup is left as written. `fmt` warns of each such sheet. Let `muxt generate` serve the directory instead:
 
 ```bash
 muxt generate --input-static-assets-directory=assets --output-static-assets-path=/static
 ```
 
-Remove the hand-written file server for that directory and link the sheets under the new path, as `{{.Path.ReadStatic}}app.css` or `/static/app.css`. The generated file's header records both flags, and `fmt` reads them back ([Static assets](generate.md#static-assets)). Run `muxt fmt -l .` before and after: files left alone because their CSS was unknown now get formatted.
+Remove the hand-written file server for that directory and link the sheets under the new path, as `{{.Path.ReadStatic}}app.css` or `/static/app.css`. The generated file's header records both flags, and `fmt` reads them back ([Static assets](generate.md#static-assets)). Run `muxt fmt -l .` before and after: files left alone because their CSS was unknown get formatted.
 
 ## Limits
 
