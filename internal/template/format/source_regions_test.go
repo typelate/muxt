@@ -181,6 +181,12 @@ func TestSourceRegions(t *testing.T) {
 			want: []format.Region{{Line: 1, Col: 1, Reason: format.ReasonMisnested, Cause: format.Position{Line: 3, Col: 1}}},
 		},
 		{
+			name: "element after a reopened formatting element whose white-space differs",
+			src:  "<div>\n<p>\n<b>x\n</p>\n<p class=\"k\">\n  y\n</p>\n</div>\n",
+			opts: withCSS(".k{white-space:pre-line}"),
+			want: []format.Region{{Line: 5, Col: 1, Reason: format.ReasonMisnested, Also: format.AlsoSiblings, Cause: format.Position{Line: 3, Col: 1}}},
+		},
+		{
 			name: "end tag the parser could not read",
 			src:  "<section>\n<p>\n<span>\n</i>\nx\n</span>\n</p>\n</section>\n",
 			opts: withCSS("p{white-space:pre-line}"),

@@ -1422,11 +1422,12 @@ func unsureReopened(root *htt.ListNode, styles analysis.Whitespaces, moved analy
 		case *htt.TextNode:
 			// A formatting start tag the parser read as text (<a/x>)
 			// is an unclosed formatting element to the browser.
-			if inRawText(path) || !hasUnreadFormattingTag(n.Text) {
+			offset, ok := unreadFormattingTagAt(n.Text)
+			if inRawText(path) || !ok {
 				return
 			}
 			mode = analysis.WhiteSpaceUnknown
-			cause.reason = ReasonUnreadTag
+			cause = blame{reason: ReasonUnreadTag, at: n.Start() + lex.Pos(offset)}
 		case *htt.HTMLElementNode:
 			for _, r := range reaches {
 				if r.stop == nil || slices.Contains(path, r.stop) {
@@ -1437,6 +1438,7 @@ func unsureReopened(root *htt.ListNode, styles analysis.Whitespaces, moved analy
 				return
 			}
 			mode = whiteSpaceOf(styles, n)
+			cause.at = n.Start()
 		default:
 			return
 		}
@@ -1464,10 +1466,11 @@ func unsureReopened(root *htt.ListNode, styles analysis.Whitespaces, moved analy
 	}
 }
 
-// hasUnreadFormattingTag reports whether text, which the template parser
-// read as text, holds the start tag of a formatting element (a, b, em,
-// strong, …), as unreadMarkupIn finds start tags.
-func hasUnreadFormattingTag(text []byte) bool {
+// unreadFormattingTagAt returns the offset in text, which the template
+// parser read as text, of the < of the first start tag of a formatting
+// element (a, b, em, strong, …), as unreadMarkupIn finds start tags, and
+// whether there is one.
+func unreadFormattingTagAt(text []byte) (int, bool) {
 	for i := 0; i+1 < len(text); i++ {
 		if text[i] != '<' || !isASCIILetter(text[i+1]) {
 			continue
@@ -1477,10 +1480,10 @@ func hasUnreadFormattingTag(text []byte) bool {
 			end++
 		}
 		if htt.IsFormattingElement(strings.ToLower(string(text[i+1 : end]))) {
-			return true
+			return i, true
 		}
 	}
-	return false
+	return 0, false
 }
 
 // reachOf returns the nearest node in path that ends the reach of an

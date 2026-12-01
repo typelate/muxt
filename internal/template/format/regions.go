@@ -16,8 +16,9 @@ type keptSpan struct {
 	verb       string // the muxt:fmt verb as written, for ReasonDirective
 	also       Also
 	// at is the offset of the markup that caused the span, when it is
-	// known and not the span's start. Zero is none: a cause is inside its
-	// span, so offset 0 could only be a start.
+	// known: inside the span, or before it when the cause is an element
+	// the browser keeps open into the span. Zero is none; a cause at the
+	// span's start is none too.
 	at int
 }
 
@@ -42,7 +43,7 @@ func placeRegions(src string, spans []keptSpan) []Region {
 		reach = s.end
 		p := positionAt(src, s.start)
 		r := Region{Line: p.Line, Col: p.Col, Reason: s.reason, Verb: s.verb, Also: s.also}
-		if s.at > s.start && s.at < s.end {
+		if s.at != 0 && s.at != s.start {
 			r.Cause = positionAt(src, s.at)
 		}
 		regions = append(regions, r)
