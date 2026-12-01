@@ -175,6 +175,12 @@ func TestSourceRegions(t *testing.T) {
 			want: []format.Region{{Line: 1, Col: 10, Reason: format.ReasonStyleMayChange}},
 		},
 		{
+			name: "raw string in the else of a branch an unsure element keeps is the element's",
+			src:  "{{if .A}}\n<p style=\"{{.S}}\">\nx\n</p>\n{{else}}\n<p>{{printf `x\ny`}}</p>\n{{end}}\n",
+			opts: unknownStyle,
+			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonStyleMayChange, Also: format.AlsoBranch}},
+		},
+		{
 			name: "muxt:fmt region in a later sibling an unsure element keeps is the element's",
 			src:  "<div>\n<p style=\"{{.S}}\">\nx\n</p>\n<ul>\n{{/* muxt:fmt off */}}\n<li>a</li>\n{{/* muxt:fmt on */}}\n</ul>\n</div>\n",
 			opts: unknownStyle,

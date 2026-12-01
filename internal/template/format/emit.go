@@ -223,7 +223,12 @@ func (e *emitter) list(key htt.Node, children []htt.Node, depth, closeDepth int,
 		if b := branchOf(item); b != nil && !sub {
 			if c := e.frozenBranch(b); c != nil {
 				island, sub = true, true
-				e.keepFrozen(c, e.alsoBranch(c, b), nil)
+				also := e.alsoBranch(c, b)
+				var keeps []extent
+				if also == AlsoBranch {
+					keeps = []extent{{int(b.Start() - e.base), int(b.End() - e.base)}}
+				}
+				e.keepFrozen(c, also, keeps)
 			}
 		}
 		if !island && (define || !frozen && !own) {
