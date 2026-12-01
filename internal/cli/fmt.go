@@ -248,7 +248,7 @@ func (r *formatRun) formatSource(f *formatFile, all []*formatFile, keep func(str
 	if f.tree != nil {
 		files = append(files, f.tree)
 	}
-	styles, err := formatStyles(f.dir, pkg.loaded, files, context)
+	styles, _, err := formatStyles(f.dir, pkg.loaded, files, context)
 	if err != nil {
 		return "", fmt.Errorf("%s: %v", f.name, err)
 	}

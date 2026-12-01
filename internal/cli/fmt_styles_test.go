@@ -12,6 +12,7 @@ import (
 	"github.com/typelate/htt/lex"
 
 	htmlanalysis "github.com/typelate/muxt/internal/analysis/html"
+	"github.com/typelate/muxt/internal/diagnostic"
 	"github.com/typelate/muxt/internal/header"
 )
 
@@ -34,24 +35,35 @@ func TestFormatStyles(t *testing.T) {
 
 	t.Run("a linked sheet", func(t *testing.T) {
 		files := parse(linked)
-		got, err := formatStyles(wd, true, files, nil)
+		got, unread, err := formatStyles(wd, true, files, nil)
 		require.NoError(t, err, "formatStyles()")
 		assert.Equal(t, htmlanalysis.WhitespaceOptions{Sheets: appCSS, AuthorCSSKnown: true}, got, "formatStyles(%q)", linked)
+		assert.Empty(t, unread, "formatStyles(%q) unread", linked)
 	})
 	t.Run("a missing sheet", func(t *testing.T) {
 		const source = `<link rel="stylesheet" href="/static/gone.css">`
-		got, err := formatStyles(wd, true, parse(source), nil)
+		got, unread, err := formatStyles(wd, true, parse(source), nil)
 		require.NoError(t, err, "formatStyles()")
 		assert.Equal(t, htmlanalysis.WhitespaceOptions{AuthorCSSKnown: true, MissingSheets: true}, got, "formatStyles(%q)", source)
+		assert.Equal(t, []htmlanalysis.UnreadSheet{{Reference: "/static/gone.css", Place: diagnostic.Place{File: "t.gohtml", Line: 1, Column: 1}, Served: true}}, unread, "formatStyles(%q) unread", source)
+	})
+	t.Run("a missing import is placed in its sheet's file", func(t *testing.T) {
+		writeTestFile(t, wd, filepath.Join("assets", "main.css"), "a{}\n@import \"gone.css\";\n")
+		const source = `<link rel="stylesheet" href="/static/main.css">`
+		_, unread, err := formatStyles(wd, true, parse(source), nil)
+		require.NoError(t, err, "formatStyles()")
+		want := []htmlanalysis.UnreadSheet{{Reference: "/static/gone.css", Place: diagnostic.Place{File: filepath.Join(wd, "assets", "main.css"), Line: 2, Column: 1}, Served: true}}
+		assert.Equal(t, want, unread, "formatStyles(%q) unread", source)
 	})
 	t.Run("no package", func(t *testing.T) {
-		got, err := formatStyles(wd, false, parse(linked), nil)
+		got, unread, err := formatStyles(wd, false, parse(linked), nil)
 		require.NoError(t, err, "formatStyles()")
 		assert.Equal(t, htmlanalysis.WhitespaceOptions{MissingSheets: true}, got, "formatStyles(%q) without a package", linked)
+		assert.Equal(t, []htmlanalysis.UnreadSheet{{Reference: "/static/app.css", Place: diagnostic.Place{File: "t.gohtml", Line: 1, Column: 1}}}, unread, "formatStyles(%q) without a package unread", linked)
 	})
 	t.Run("a link in a context tree", func(t *testing.T) {
 		files, context := parse(`<div class="code"></div>`), parse(linked)
-		got, err := formatStyles(wd, true, files, context)
+		got, _, err := formatStyles(wd, true, files, context)
 		require.NoError(t, err, "formatStyles()")
 		assert.Equal(t, htmlanalysis.WhitespaceOptions{Context: context, Sheets: appCSS, AuthorCSSKnown: true}, got, "formatStyles(%q) with context %q", `<div class="code"></div>`, linked)
 	})
