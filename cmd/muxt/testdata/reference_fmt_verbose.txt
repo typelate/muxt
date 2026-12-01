@@ -1,0 +1,50 @@
+# muxt fmt -v says on stderr which regions it left as written and why,
+# one line each in source order, as file:line:col: left as written: reason.
+# The formatted source is the same with and without the flag, and the line
+# never changes the exit status.
+
+muxt fmt page.gohtml
+cmp stdout want-page.gohtml
+! stderr .
+
+muxt fmt -v page.gohtml
+cmp stdout want-page.gohtml
+cmp stderr want-err.txt
+
+muxt fmt --verbose clean.gohtml
+cmp stdout want-clean.gohtml
+! stderr .
+
+-- page.gohtml --
+<script>
+var a = 1;
+</script>
+<ul>
+<li>one</li>
+</ul>
+<custom-box>
+  a
+  b
+</custom-box>
+-- want-page.gohtml --
+<script>
+var a = 1;
+</script>
+<ul>
+	<li>one</li>
+</ul>
+<custom-box>
+  a
+  b
+</custom-box>
+-- clean.gohtml --
+<ul>
+<li>one</li>
+</ul>
+-- want-clean.gohtml --
+<ul>
+	<li>one</li>
+</ul>
+-- want-err.txt --
+page.gohtml:1:1: left as written: raw text element
+page.gohtml:7:1: left as written: custom element
