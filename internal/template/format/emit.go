@@ -196,7 +196,12 @@ func (e *emitter) list(key htt.Node, children []htt.Node, depth, closeDepth int,
 	if own {
 		// Before the items: of spans that start together the first
 		// recorded is the region, and an item's own comes after.
-		e.keepFrozen(cause, e.alsoSiblings(cause))
+		also := e.alsoSiblings(cause)
+		var keeps []extent
+		if also == AlsoSiblings {
+			keeps = e.siblingRuns(cause.items)
+		}
+		e.keepFrozen(cause, also, keeps)
 	}
 	if !frozen && !own && e.cls.preserved[key] && e.keepsLineStart(key, items) {
 		// Its call sites keep every run as written, so nothing needs
@@ -218,7 +223,7 @@ func (e *emitter) list(key htt.Node, children []htt.Node, depth, closeDepth int,
 		if b := branchOf(item); b != nil && !sub {
 			if c := e.frozenBranch(b); c != nil {
 				island, sub = true, true
-				e.keepFrozen(c, e.alsoBranch(c, b))
+				e.keepFrozen(c, e.alsoBranch(c, b), nil)
 			}
 		}
 		if !island && (define || !frozen && !own) {
@@ -477,16 +482,49 @@ func (e *emitter) element(el *htt.HTMLElementNode, depth, after int, open []open
 // the cause keeps. A span with no reason is recorded too, so a decision
 // site that forgot its reason shows (TestCorpusRegionsHaveReasons).
 func (e *emitter) keep(start, end lex.Pos, why blame, also Also) {
+	e.regions = append(e.regions, e.kept(start, end, why, also))
+}
+
+// kept is the span src[start:end] left as written for why.
+func (e *emitter) kept(start, end lex.Pos, why blame, also Also) keptSpan {
 	span := keptSpan{start: int(start - e.base), end: int(end - e.base), reason: why.reason, also: also}
 	if why.at != noPlace {
 		span.at, span.placed = int(why.at-e.base), true
 	}
+	return span
+}
+
+// keepFrozen records what freezes a list as left as written, with keeps,
+// the source outside it that the cause keeps as written too.
+func (e *emitter) keepFrozen(c *frozenCause, also Also, keeps []extent) {
+	span := e.kept(c.start, c.end, c.blame, also)
+	span.keeps = keeps
 	e.regions = append(e.regions, span)
 }
 
-// keepFrozen records what freezes a list as left as written.
-func (e *emitter) keepFrozen(c *frozenCause, also Also) {
-	e.keep(c.start, c.end, c.blame, also)
+// siblingRuns is the source of items, a frozen list's items, as runs of
+// consecutive items. A define breaks a run: it is not part of the list's
+// layout, so what it leaves as written is a region of its own.
+func (e *emitter) siblingRuns(items []htt.Node) []extent {
+	var runs []extent
+	inRun := false
+	for _, item := range items {
+		if _, ok := item.(*htt.DefineNode); ok {
+			inRun = false
+			continue
+		}
+		end := item.End()
+		if el, ok := item.(*htt.HTMLElementNode); ok {
+			end = elementEnd(el)
+		}
+		x := extent{int(item.Start() - e.base), int(end - e.base)}
+		if inRun {
+			runs[len(runs)-1].end = x.end
+			continue
+		}
+		runs, inRun = append(runs, x), true
+	}
+	return runs
 }
 
 // alsoSiblings is AlsoSiblings when c, an unsure element, keeps a sibling

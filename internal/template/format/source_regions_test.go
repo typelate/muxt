@@ -175,6 +175,18 @@ func TestSourceRegions(t *testing.T) {
 			want: []format.Region{{Line: 1, Col: 10, Reason: format.ReasonStyleMayChange}},
 		},
 		{
+			name: "muxt:fmt region in a later sibling an unsure element keeps is the element's",
+			src:  "<div>\n<p style=\"{{.S}}\">\nx\n</p>\n<ul>\n{{/* muxt:fmt off */}}\n<li>a</li>\n{{/* muxt:fmt on */}}\n</ul>\n</div>\n",
+			opts: unknownStyle,
+			want: []format.Region{{Line: 2, Col: 1, Reason: format.ReasonStyleMayChange, Also: format.AlsoSiblings}},
+		},
+		{
+			name: "raw string in an earlier sibling an unsure element keeps is the element's",
+			src:  "<div>\n<p>{{printf `x\ny`}}</p>\n<p style=\"{{.S}}\">\nx\n</p>\n</div>\n",
+			opts: unknownStyle,
+			want: []format.Region{{Line: 4, Col: 1, Reason: format.ReasonStyleMayChange, Also: format.AlsoSiblings}},
+		},
+		{
 			name: "start tag that closes a paragraph where a rule may match differently",
 			src:  "<section>\n<p>\n<div>\n  a\n</div>\n</p>\n</section>\n",
 			opts: withCSS("section > div{white-space:pre}"),
