@@ -1,10 +1,49 @@
 package format_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/typelate/muxt/internal/template/format"
 )
+
+// TestSourceRegions: each row is one behavior. Regions are compared as
+// values, so rewording a phrase never fails a row.
+func TestSourceRegions(t *testing.T) {
+	for _, tt := range []struct {
+		name, src string
+		want      []format.Region
+	}{
+		{
+			name: "raw text element with content on several lines",
+			src:  "<div>\n    <script>\n  x\n    </script>\n</div>\n",
+			want: []format.Region{{Line: 2, Col: 5, Reason: format.ReasonRawText}},
+		},
+		{
+			name: "raw text element with content on one line",
+			src:  "<div>\n<script>x</script>\n</div>\n",
+		},
+		{
+			name: "raw text element whose start tag wraps and content is on one line",
+			src:  "<div>\n<script\n src=x>x</script>\n</div>\n",
+		},
+		{
+			name: "raw text element inside another raw text element is one region",
+			src:  "<pre>\n<script>\nx\n</script>\n</pre>\n",
+			want: []format.Region{{Line: 1, Col: 1, Reason: format.ReasonRawText}},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			_, got, err := format.SourceRegions("a.gohtml", tt.src)
+			if err != nil {
+				t.Fatalf("SourceRegions(%q) error: %v", tt.src, err)
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("SourceRegions(%q) regions = %v, want %v", tt.src, got, tt.want)
+			}
+		})
+	}
+}
 
 // TestSourceRegionsNone: where every element is reindented, nothing is
 // left as written, so there is no region, and the text is Source's.

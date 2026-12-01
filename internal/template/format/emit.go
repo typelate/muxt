@@ -368,8 +368,12 @@ func (e *emitter) element(el *htt.HTMLElementNode, depth, after int, open []open
 		// when the content spans lines, so the element keeps its own
 		// columns; a tag that only wraps its attributes is reindented
 		// like any other, since nothing between attributes is rendered.
-		if !frozen && !e.spansLines(el.AttrEnd, elementEnd(el)) {
-			e.startTag(el, depth)
+		if !frozen {
+			if e.spansLines(el.AttrEnd, elementEnd(el)) {
+				e.keep(el.Start(), elementEnd(el), e.cls.why[el].reason)
+			} else {
+				e.startTag(el, depth)
+			}
 		}
 		return
 	}
@@ -398,6 +402,15 @@ func (e *emitter) element(el *htt.HTMLElementNode, depth, after int, open []open
 		childOpen = append(childOpen, openOptional{tag: tag, depth: depth})
 	}
 	e.list(el, el.Children, inner, after, childOpen, frozen, afterAsWritten)
+}
+
+// keep records src[start:end] as left as written for why. A span with no
+// reason is not recorded: it prints nothing a person could act on.
+func (e *emitter) keep(start, end lex.Pos, why Reason) {
+	if why == ReasonNone {
+		return
+	}
+	e.regions = append(e.regions, keptSpan{start: int(start - e.base), end: int(end - e.base), reason: why})
 }
 
 // leftWhole reports whether n, item i of the list key at depth, is left

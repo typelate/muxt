@@ -181,6 +181,7 @@ func (c *classifier) build(key htt.Node, children []htt.Node, owner htt.Node, is
 			svg := inSVG && tag != "foreignobject" || tag == "svg"
 			if c.isOpaque(n, svg) {
 				c.out.opaque = append(c.out.opaque, n)
+				c.out.why[n] = blame{reason: opaqueReason(n), at: noPlace}
 				if ws, ok := c.styles[n]; !opaqueByNature(n, svg) && (!ok || ws.WhiteSpace == analysis.WhiteSpaceUnknown) {
 					c.out.unsure[n] = true
 				}
@@ -230,6 +231,16 @@ func (c *classifier) isOpaque(el *htt.HTMLElementNode, svg bool) bool {
 func opaqueByNature(el *htt.HTMLElementNode, svg bool) bool {
 	tag := strings.ToLower(el.TagName)
 	return opaqueTagReason(tag) != ReasonNone || strings.Contains(tag, "-") || isShadowHost(el) || svg && hasText(el)
+}
+
+// opaqueReason is why el, which isOpaque, is written as it is: the reason
+// of its tag, then of its nature.
+func opaqueReason(el *htt.HTMLElementNode) Reason {
+	switch r := opaqueTagReason(strings.ToLower(el.TagName)); r {
+	case ReasonRawText:
+		return r
+	}
+	return ReasonNone
 }
 
 // hasAttribute reports whether attrs, an element's attribute list, holds
