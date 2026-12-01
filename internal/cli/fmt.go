@@ -158,20 +158,25 @@ func (r *formatRun) sayUnread(f *formatFile, unread []htmlanalysis.UnreadSheet) 
 			r.report(d.String())
 			continue
 		}
-		_ = writeWarning(r.stderr, d)
+		r.warn(d)
 	}
 }
 
-// noteUnembedded says once per run that no Go package embeds f, when f
-// holds an element with a class or id: the stylesheets that could style
-// it are unknown. A file with none is formatted in full, and
-// standard input says nothing.
-func (r *formatRun) noteUnembedded(f *formatFile, pkg formatPackage) {
-	if r.noted || f.dir == "" || pkg.keys[f.key] || f.tree == nil || htmlanalysis.NamedElement(f.tree) == nil {
+// warn prints d as a warning. Unlike report it leaves the exit status.
+func (r *formatRun) warn(d diagnostic.Diagnostic) {
+	_, _ = fmt.Fprintln(r.stderr, warningLine(d))
+}
+
+// noteUnembedded says once per run that no Go package embeds f, when the
+// author CSS of f is unknown for that reason and f holds an element with a
+// class or id: the stylesheets that could style it are unknown. A file
+// with none is formatted in full, and standard input says nothing.
+func (r *formatRun) noteUnembedded(f *formatFile, authorCSSKnown bool) {
+	if r.noted || f.dir == "" || authorCSSKnown || f.tree == nil || htmlanalysis.NamedElement(f.tree) == nil {
 		return
 	}
 	r.noted = true
-	_ = writeWarning(r.stderr, diagnostic.Diagnostic{
+	r.warn(diagnostic.Diagnostic{
 		Severity: diagnostic.Warning,
 		Place:    diagnostic.Place{File: f.name},
 		Message:  "no Go package embeds this file; elements with a class or id are left as written",
@@ -319,11 +324,14 @@ func (r *formatRun) formatSource(f *formatFile, all []*formatFile, keep func(str
 	if err != nil {
 		return "", fmt.Errorf("%s: %v", f.name, err)
 	}
+	// A file the package does not embed is not one of its templates, so the
+	// package's stylesheets are not known to be all of this file's.
+	styles.AuthorCSSKnown = styles.AuthorCSSKnown && pkg.keys[f.key]
 	if !contextBroken {
 		// A package that fails to load, or a template that cannot be read or
 		// parsed, is reported on its own and may link any sheet.
 		r.sayUnread(f, unread)
-		r.noteUnembedded(f, pkg)
+		r.noteUnembedded(f, styles.AuthorCSSKnown)
 	}
 	styles.MissingSheets = styles.MissingSheets || contextBroken
 	out, err := format.Source(f.name, string(f.source), format.Styles(styles), format.KeepNames(keep))

@@ -59,6 +59,33 @@ func TestFormatNotesUnembeddedFile(t *testing.T) {
 		assert.Equal(t, fmt.Sprintf(note, "page.gohtml"), stderr, "muxt fmt -l page.gohtml")
 	})
 
+	// The note is true: the package in the directory embeds another file,
+	// so its stylesheets are not known to be this file's.
+	t.Run("a file with a class is left as written", func(t *testing.T) {
+		wd := unembeddedModule(t)
+		const page = "<div class=\"code\">\n      <p>a</p>\n</div>\n<div>\n      <p>b</p>\n</div>\n"
+		writeTestFile(t, wd, "page.gohtml", page)
+		stdout, _, err := runFormat(t, wd, "", "page.gohtml")
+		require.NoError(t, err, "muxt fmt page.gohtml")
+		assert.Equal(t, page, stdout, "muxt fmt page.gohtml")
+	})
+
+	t.Run("a file outside any module", func(t *testing.T) {
+		wd := t.TempDir()
+		writeTestFile(t, wd, "page.gohtml", "<div class=\"code\">{{.X}}</div>\n")
+		_, stderr, err := runFormat(t, wd, "", "-l", "page.gohtml")
+		require.NoError(t, err, "muxt fmt -l page.gohtml")
+		assert.Equal(t, fmt.Sprintf(note, "page.gohtml"), stderr, "muxt fmt -l page.gohtml")
+	})
+
+	t.Run("an embedded file says nothing", func(t *testing.T) {
+		wd := unembeddedModule(t)
+		writeTestFile(t, wd, "layout.gohtml", "<div class=\"code\">{{.X}}</div>\n")
+		_, stderr, err := runFormat(t, wd, "", "-l", "layout.gohtml")
+		require.NoError(t, err, "muxt fmt -l layout.gohtml")
+		assert.Empty(t, stderr, "muxt fmt -l layout.gohtml")
+	})
+
 	t.Run("two files say it once", func(t *testing.T) {
 		wd := unembeddedModule(t)
 		writeTestFile(t, wd, "a.gohtml", "<div class=\"code\">{{.X}}</div>\n")
