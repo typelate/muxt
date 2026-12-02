@@ -20,9 +20,12 @@ type DefinitionsConfiguration struct {
 	TemplatesVariables []string
 }
 
+// Function is a template function: Signature is its type as the text prints
+// it, without the word func, and Type is that type.
 type Function struct {
 	Name      string
 	Signature string
+	Type      *types.Signature
 }
 
 // Definition is a route's template: String is its name as written.
@@ -30,9 +33,13 @@ type Definition struct {
 	String string
 }
 
+// ReceiverMethod is a method of the receiver type: Signature is its type as
+// the text prints it, without the word func, and Func is the method itself,
+// which holds where it is declared.
 type ReceiverMethod struct {
 	Name      string
 	Signature string
+	Func      *types.Func
 }
 
 // Override is a name the templates variable's chain defined in more than one
@@ -84,7 +91,7 @@ func NewRoutes(pkg source.Package, receiver *types.Named) ([]*Routes, error) {
 		var funcList []Function
 		for _, name := range slices.Sorted(maps.Keys(functions)) {
 			s := strings.TrimPrefix(functions[name].String(), "func")
-			funcList = append(funcList, Function{Name: name, Signature: s})
+			funcList = append(funcList, Function{Name: name, Signature: s, Type: functions[name]})
 		}
 
 		var defList []Definition
@@ -116,6 +123,7 @@ func NewRoutes(pkg source.Package, receiver *types.Named) ([]*Routes, error) {
 				result.ReceiverMethods = append(result.ReceiverMethods, ReceiverMethod{
 					Name:      m.Name(),
 					Signature: strings.TrimPrefix(m.Signature().String(), "func"),
+					Func:      m,
 				})
 			}
 		}
