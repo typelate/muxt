@@ -1,7 +1,10 @@
 package output
 
 import (
+	"go/types"
+
 	"github.com/typelate/muxt/internal/mutation"
+	"github.com/typelate/muxt/internal/source"
 	"github.com/typelate/muxt/output/schema1"
 )
 
@@ -32,18 +35,18 @@ func Mutations(m Meta, r *mutation.Report) schema1.Mutations {
 		Note:                  r.Note,
 	}
 	for i, group := range r.Groups {
-		out.Groups[i] = mutationGroup(group)
+		out.Groups[i] = mutationGroup(r.Package, group)
 	}
 	for i, trimmed := range r.Trimmed {
 		out.Trimmed[i] = schema1.Trimmed{
 			CallSite:    Position(trimmed.CallPosition),
 			Template:    trimmed.Template,
-			DataType:    schema1.Type{Text: trimmed.DataType},
+			DataType:    dotType(r.Package, trimmed.Dot, trimmed.DataType),
 			FirstSeenAt: Position(trimmed.FirstSeen),
 		}
 	}
 	for _, u := range r.Unchanged {
-		out.Unchanged = append(out.Unchanged, schema1.Unchanged{Template: u.Template, File: u.AbsoluteFile, DataType: schema1.Type{Text: u.DataType}})
+		out.Unchanged = append(out.Unchanged, schema1.Unchanged{Template: u.Template, File: u.AbsoluteFile, DataType: dotType(r.Package, u.Dot, u.DataType)})
 	}
 	for _, u := range r.Unreached {
 		out.Unreached = append(out.Unreached, schema1.Unreached{
@@ -57,18 +60,27 @@ func Mutations(m Meta, r *mutation.Report) schema1.Mutations {
 	return out
 }
 
-func mutationGroup(group mutation.Group) schema1.Group {
+// dotType is the type of dot dot, written as the report's text writes it, with
+// the named types in it. A report built without the type has the text alone.
+func dotType(pkg source.Package, dot types.Type, text string) schema1.Type {
+	if dot == nil {
+		return schema1.Type{Text: text}
+	}
+	return NewType(pkg, dot, mutation.DisplayQualifier)
+}
+
+func mutationGroup(pkg source.Package, group mutation.Group) schema1.Group {
 	out := schema1.Group{
 		CallSite:  Position(group.CallPosition),
 		Entry:     group.Entry,
-		DataType:  schema1.Type{Text: group.DataType},
+		DataType:  dotType(pkg, group.Dot, group.DataType),
 		Templates: make([]schema1.TemplateReport, len(group.Templates)),
 	}
 	for i, t := range group.Templates {
 		report := schema1.TemplateReport{
 			Template:        t.Template,
 			File:            t.AbsoluteFile,
-			DataType:        schema1.Type{Text: t.DataType},
+			DataType:        dotType(pkg, t.Dot, t.DataType),
 			ViaTemplateCall: t.Via,
 			Complexity:      t.Complexity,
 			Results:         make([]schema1.Result, len(t.Results)),

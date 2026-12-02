@@ -156,7 +156,21 @@ Error: --diff no-such-revision: exit status 128: fatal: Needed a single revision
 			},
 			"entry": "page",
 			"data_type": {
-				"text": "server.Summary"
+				"text": "server.Summary",
+				"names": [
+					{
+						"name": "Summary",
+						"package": "server",
+						"position": {
+							"file": "$WORK/template.go",
+							"line": 14,
+							"column": 6,
+							"offset": 189
+						},
+						"start": 0,
+						"end": 14
+					}
+				]
 			},
 			"templates": [
 				{
@@ -192,7 +206,21 @@ Error: --diff no-such-revision: exit status 128: fatal: Needed a single revision
 			"template": "page",
 			"file": "$WORK/templates.gohtml",
 			"data_type": {
-				"text": "server.Summary"
+				"text": "server.Summary",
+				"names": [
+					{
+						"name": "Summary",
+						"package": "server",
+						"position": {
+							"file": "$WORK/template.go",
+							"line": 14,
+							"column": 6,
+							"offset": 189
+						},
+						"start": 0,
+						"end": 14
+					}
+				]
 			}
 		},
 		{

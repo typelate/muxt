@@ -93,14 +93,42 @@ func TestGreeting(t *testing.T) {
 			},
 			"entry": "greeting",
 			"data_type": {
-				"text": "server.Greeting"
+				"text": "server.Greeting",
+				"names": [
+					{
+						"name": "Greeting",
+						"package": "server",
+						"position": {
+							"file": "$WORK/template.go",
+							"line": 14,
+							"column": 6,
+							"offset": 189
+						},
+						"start": 0,
+						"end": 15
+					}
+				]
 			},
 			"templates": [
 				{
 					"template": "greeting",
 					"file": "$WORK/templates.gohtml",
 					"data_type": {
-						"text": "server.Greeting"
+						"text": "server.Greeting",
+						"names": [
+							{
+								"name": "Greeting",
+								"package": "server",
+								"position": {
+									"file": "$WORK/template.go",
+									"line": 14,
+									"column": 6,
+									"offset": 189
+								},
+								"start": 0,
+								"end": 15
+							}
+						]
 					},
 					"via_template_call": false,
 					"complexity": 2,
