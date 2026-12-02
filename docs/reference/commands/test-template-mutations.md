@@ -257,7 +257,7 @@ The revision is read with `git archive`. [reference_test_template_mutations_diff
 
 ```json
 {
-	"schema": 1,
+	"schema": 0,
 	"muxt_version": "(devel)",
 	"dry_run": true,
 	"seed": 1,

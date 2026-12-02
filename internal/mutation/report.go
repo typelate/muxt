@@ -171,7 +171,7 @@ type BaselineResult struct {
 }
 
 // Report is the outcome of a whole mutation run. Its --format json form is
-// schema1.Mutations, built by internal/output.
+// schema0.Mutations, built by internal/output.
 type Report struct {
 	// Package is the package the report's types, Dot of each group and
 	// template, belong to; the JSON output reads their declarations from it.

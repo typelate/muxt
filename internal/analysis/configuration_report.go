@@ -10,7 +10,7 @@ import (
 // ConfigurationReport is the Configuration section of the route listing: every
 // generate setting, once. It is a list of groups, each a Source and its Settings
 // in order, each a Key as muxt.json writes it and its Value. Its --format json
-// form is schema1.SettingGroup.
+// form is schema0.SettingGroup.
 //
 // The two groups from a muxt.json, packages["<key>"][<i>] and package_defaults,
 // also have a File holding that file's absolute path, so an editor can open it

@@ -26,7 +26,7 @@ func RenderPage(w io.Writer, page Page) error {
 }
 -- want/stdout.json --
 {
-	"schema": 1,
+	"schema": 0,
 	"muxt_version": "(devel)",
 	"sets": [
 		{

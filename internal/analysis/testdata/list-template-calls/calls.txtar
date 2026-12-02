@@ -34,7 +34,7 @@ func RenderAlone(w io.Writer) error {
 }
 -- want/stdout.json --
 {
-	"schema": 1,
+	"schema": 0,
 	"muxt_version": "(devel)",
 	"sets": [
 		{

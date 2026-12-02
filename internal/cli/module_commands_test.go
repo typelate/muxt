@@ -13,7 +13,7 @@ import (
 	"github.com/typelate/muxt/internal/analysis"
 	"github.com/typelate/muxt/internal/composite"
 	"github.com/typelate/muxt/internal/fakeserver"
-	"github.com/typelate/muxt/output/schema1"
+	"github.com/typelate/muxt/output/schema0"
 )
 
 func TestAbsoluteDir(t *testing.T) {
@@ -207,7 +207,7 @@ func TestExploreModuleGenerateCommandForConfiguredPackage(t *testing.T) {
 	stdout, _, err := execute(t, wd, "explore-module", "--format=json")
 	require.NoError(t, err, "explore-module")
 
-	got := jsonContract[schema1.Module](t, stdout)
+	got := jsonContract[schema0.Module](t, stdout)
 	require.Len(t, got.Packages, 2, "explore-module packages")
 	for _, pkg := range got.Packages {
 		want := "muxt -C " + pkg.Dir + " generate"
@@ -290,7 +290,7 @@ func TestExploreModuleListsEachSetOfADirectory(t *testing.T) {
 	stdout, _, err := execute(t, root, "explore-module", "--format=json")
 	require.NoError(t, err, "explore-module")
 
-	got := jsonContract[schema1.Module](t, stdout)
+	got := jsonContract[schema0.Module](t, stdout)
 	var rows []string
 	for _, pkg := range got.Packages {
 		rows = append(rows, pkg.Path+" "+pkg.Config.RoutesFunction.Name)

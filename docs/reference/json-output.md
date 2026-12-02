@@ -1,12 +1,12 @@
 # JSON output
 
-`--format json` makes `muxt`, `list-template-calls`, `list-template-callers`, `explore-module` and `test-template-mutations` print one JSON object. Each is decoded by a struct of the package `github.com/typelate/muxt/output/schema1`; the sections below say which. `check` has no JSON form, and `muxt version` prints text.
+`--format json` makes `muxt`, `list-template-calls`, `list-template-callers`, `explore-module` and `test-template-mutations` print one JSON object. Each is decoded by a struct of the package `github.com/typelate/muxt/output/schema0`; the sections below say which. `check` has no JSON form, and `muxt version` prints text.
 
 A run that fails prints nothing to stdout, the message to stderr, and exits `1`, with either format.
 
 ## Schema number
 
-Every object has `schema`, the number of the key set, and `muxt_version`, the version of the muxt that printed it. `schema` is `1`. It changes when a key is removed, renamed or changes meaning; adding a key does not change it. A later break is the package `output/schema2`.
+Every object has `schema`, the number of the key set, and `muxt_version`, the version of the muxt that printed it. `schema` is `0`. Schema 0 may change in any muxt release until muxt reaches version 1; a release that changes it says so in its notes. `muxt_version` names the release that printed the output.
 
 ## Positions and identifiers
 
@@ -16,7 +16,7 @@ An identifier is `name`, `package` and the `position` of its declaration. A type
 
 A key marked optional is left out when its value is absent, empty, false or zero. Keys are snake_case. Values such as template names, `muxt.json` setting keys and `KILL` are data and keep their spelling.
 
-<!-- schema1:begin -->
+<!-- schema0:begin -->
 
 ## Shapes
 
@@ -373,4 +373,4 @@ Unreached is a mutant of a node no test reaches.
 | `operator` | string | Operator is the kind of change the mutant makes. |
 | `mutated` | string | Mutated is the text the mutant puts in its place. |
 
-<!-- schema1:end -->
+<!-- schema0:end -->

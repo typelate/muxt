@@ -17,7 +17,7 @@ import (
 	"github.com/typelate/muxt/internal/analysis"
 	"github.com/typelate/muxt/internal/composite"
 	"github.com/typelate/muxt/internal/load"
-	"github.com/typelate/muxt/output/schema1"
+	"github.com/typelate/muxt/output/schema0"
 )
 
 // routesJobsOf runs commandLine in wd with a runner that records the jobs
@@ -164,7 +164,7 @@ func TestRoutesPrintsConfigurationBeforeRoutes(t *testing.T) {
 
 	asJSON, _, err := listWithLoader(t, dir, "--format", "json")
 	require.NoError(t, err, "muxt --format json")
-	sets := jsonContract[schema1.Routes](t, asJSON).Sets
+	sets := jsonContract[schema0.Routes](t, asJSON).Sets
 	require.Len(t, sets, 1, "one entry is one set:\n%s", asJSON)
 	listing := sets[0]
 	assert.Equal(t, "example.com/m", listing.Key, "key")
@@ -416,7 +416,7 @@ func TestRoutesJSONNamesEachEntry(t *testing.T) {
 		stdout, _, err := listWithLoader(t, dir, "--format", "json")
 		require.NoError(t, err, "muxt --format json")
 		var keys []string
-		for _, set := range jsonContract[schema1.Routes](t, stdout).Sets {
+		for _, set := range jsonContract[schema0.Routes](t, stdout).Sets {
 			keys = append(keys, set.Key)
 		}
 		return keys
@@ -442,7 +442,7 @@ func TestRoutesJSONTellsSetsOfOneKeyApart(t *testing.T) {
 
 			require.NoError(t, err, "muxt --format json")
 			var keys, entries []string
-			for _, set := range jsonContract[schema1.Routes](t, stdout).Sets {
+			for _, set := range jsonContract[schema0.Routes](t, stdout).Sets {
 				keys = append(keys, set.Key)
 				entries = append(entries, set.Entry)
 			}
@@ -464,11 +464,11 @@ func TestRoutesJSONOverSeveralEntriesIsOneDocument(t *testing.T) {
 
 	stdout, _, err := listWithLoader(t, dir, "--format", "json")
 	require.NoError(t, err, "muxt --format json")
-	several := jsonContract[schema1.Routes](t, stdout).Sets
+	several := jsonContract[schema0.Routes](t, stdout).Sets
 	require.Len(t, several, 2, "output:\n%s", stdout)
 	assert.Equal(t, []string{testModule, testModule + "/workspace"}, []string{several[0].Key, several[1].Key}, "keys")
 
 	stdout, _, err = listWithLoader(t, filepath.Join(dir, "workspace"), "--format", "json")
 	require.NoError(t, err, "muxt --format json in one package")
-	assert.Len(t, jsonContract[schema1.Routes](t, stdout).Sets, 1, "sets over one package")
+	assert.Len(t, jsonContract[schema0.Routes](t, stdout).Sets, 1, "sets over one package")
 }

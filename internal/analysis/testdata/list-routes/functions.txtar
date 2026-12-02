@@ -37,7 +37,7 @@ var templates = template.Must(template.New("").Funcs(template.FuncMap{
 }).ParseFS(templateFiles, "*.gohtml"))
 -- want/stdout.json --
 {
-	"schema": 1,
+	"schema": 0,
 	"muxt_version": "(devel)",
 	"sets": [
 		{

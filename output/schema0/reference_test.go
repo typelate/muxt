@@ -1,4 +1,4 @@
-package schema1_test
+package schema0_test
 
 import (
 	"flag"
@@ -16,8 +16,8 @@ var update = flag.Bool("update", false, "rewrite the generated part of docs/refe
 
 const (
 	referencePath = "../../docs/reference/json-output.md"
-	beginMarker   = "<!-- schema1:begin -->"
-	endMarker     = "<!-- schema1:end -->"
+	beginMarker   = "<!-- schema0:begin -->"
+	endMarker     = "<!-- schema0:end -->"
 )
 
 // TestReferencePage states that the part of the reference page between the
@@ -48,11 +48,11 @@ func TestReferencePage(t *testing.T) {
 		return
 	}
 	if text != want {
-		t.Errorf("%s does not match output/schema1/schema1.go; rewrite it with: go test ./output/schema1 -run TestReferencePage -update", referencePath)
+		t.Errorf("%s does not match output/schema0/schema0.go; rewrite it with: go test ./output/schema0 -run TestReferencePage -update", referencePath)
 	}
 }
 
-// typeDecl is a type declared in schema1.go.
+// typeDecl is a type declared in schema0.go.
 type typeDecl struct {
 	name string
 	doc  string
@@ -62,7 +62,7 @@ type typeDecl struct {
 	of string
 }
 
-// declaredTypes are the types of schema1.go in the order of the file.
+// declaredTypes are the types of schema0.go in the order of the file.
 func declaredTypes(t *testing.T) []typeDecl {
 	t.Helper()
 	var decls []typeDecl

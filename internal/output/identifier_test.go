@@ -7,7 +7,7 @@ import (
 
 	"github.com/typelate/muxt/internal/output"
 	"github.com/typelate/muxt/internal/source"
-	"github.com/typelate/muxt/output/schema1"
+	"github.com/typelate/muxt/output/schema0"
 )
 
 // TestIdentifierPosition states which declarations have a position: one in
@@ -30,22 +30,22 @@ func TestIdentifierPosition(t *testing.T) {
 	for _, tt := range []struct {
 		name string
 		obj  types.Object
-		want schema1.Identifier
+		want schema0.Identifier
 	}{
 		{
 			name: "a type of the described package",
 			obj:  types.NewTypeName(parsed.Pos(25), described, "Server", nil),
-			want: schema1.Identifier{Name: "Server", Package: "example.com/m", Position: &schema1.Position{File: "/src/m/m.go", Line: 2, Column: 6, Offset: 25}},
+			want: schema0.Identifier{Name: "Server", Package: "example.com/m", Position: &schema0.Position{File: "/src/m/m.go", Line: 2, Column: 6, Offset: 25}},
 		},
 		{
 			name: "a type of another package type checked from source",
 			obj:  types.NewTypeName(other.Pos(25), domain, "Page", nil),
-			want: schema1.Identifier{Name: "Page", Package: "example.com/domain", Position: &schema1.Position{File: "/src/domain/domain.go", Line: 2, Column: 6, Offset: 25}},
+			want: schema0.Identifier{Name: "Page", Package: "example.com/domain", Position: &schema0.Position{File: "/src/domain/domain.go", Line: 2, Column: 6, Offset: 25}},
 		},
 		{
 			name: "a type read from export data",
 			obj:  types.NewTypeName(imported.Pos(71), context, "Context", nil),
-			want: schema1.Identifier{Name: "Context", Package: "context"},
+			want: schema0.Identifier{Name: "Context", Package: "context"},
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

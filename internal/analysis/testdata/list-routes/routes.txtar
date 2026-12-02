@@ -26,7 +26,7 @@ func (T) Home() string                { return "" }
 func (*T) Save(form url.Values) error { return nil }
 -- want/stdout.json --
 {
-	"schema": 1,
+	"schema": 0,
 	"muxt_version": "(devel)",
 	"sets": [
 		{

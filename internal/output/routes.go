@@ -3,7 +3,7 @@ package output
 import (
 	"github.com/typelate/muxt/internal/analysis"
 	"github.com/typelate/muxt/internal/source"
-	"github.com/typelate/muxt/output/schema1"
+	"github.com/typelate/muxt/output/schema0"
 )
 
 // RouteSet is the routes of one templates variable of one package run, which
@@ -22,24 +22,24 @@ type RouteSet struct {
 }
 
 // Routes is what muxt prints with --format json.
-func Routes(m Meta, sets []RouteSet) schema1.Routes {
-	out := schema1.Routes{Schema: schema1.Version, MuxtVersion: m.MuxtVersion, Sets: make([]schema1.RouteSet, len(sets))}
+func Routes(m Meta, sets []RouteSet) schema0.Routes {
+	out := schema0.Routes{Schema: schema0.Version, MuxtVersion: m.MuxtVersion, Sets: make([]schema0.RouteSet, len(sets))}
 	for i, set := range sets {
 		out.Sets[i] = routeSet(set)
 	}
 	return out
 }
 
-func routeSet(set RouteSet) schema1.RouteSet {
+func routeSet(set RouteSet) schema0.RouteSet {
 	routes := set.Routes
-	out := schema1.RouteSet{
+	out := schema0.RouteSet{
 		Key:               set.Key,
 		Entry:             set.Entry,
-		Package:           schema1.Package{Path: set.Package.Types.Path(), Dir: set.Dir},
+		Package:           schema0.Package{Path: set.Package.Types.Path(), Dir: set.Dir},
 		TemplatesVariable: templatesVariable(set.Package, routes.Variable),
-		ReceiverMethods:   make([]schema1.Function, len(routes.ReceiverMethods)),
-		Functions:         make([]schema1.Function, len(routes.Functions)),
-		Routes:            make([]schema1.Route, len(routes.Definitions)),
+		ReceiverMethods:   make([]schema0.Function, len(routes.ReceiverMethods)),
+		Functions:         make([]schema0.Function, len(routes.Functions)),
+		Routes:            make([]schema0.Route, len(routes.Definitions)),
 		Configuration:     configuration(set.Configuration),
 	}
 	if routes.Receiver != nil {
@@ -49,14 +49,14 @@ func routeSet(set RouteSet) schema1.RouteSet {
 	// A signature's text is what the text listing prints, so its types are
 	// written with no qualifier: every package is its import path.
 	for i, m := range routes.ReceiverMethods {
-		out.ReceiverMethods[i] = schema1.Function{Identifier: Identifier(set.Package, m.Func), Signature: NewType(set.Package, m.Func.Type(), nil)}
+		out.ReceiverMethods[i] = schema0.Function{Identifier: Identifier(set.Package, m.Func), Signature: NewType(set.Package, m.Func.Type(), nil)}
 	}
 	variable := variableNamed(set.Package, routes.Variable)
 	// A function map holds no declaration of its own: a template function is
 	// declared where the name in its FuncMap key begins, in the package that
 	// holds the key, and a builtin has neither.
 	for i, f := range routes.Functions {
-		function := schema1.Function{Identifier: schema1.Identifier{Name: f.Name}, Signature: NewType(set.Package, f.Type, nil)}
+		function := schema0.Function{Identifier: schema0.Identifier{Name: f.Name}, Signature: NewType(set.Package, f.Type, nil)}
 		if pos, ok := variable.FuncPositions[f.Name]; ok {
 			p := Position(pos)
 			function.Position = &p
@@ -70,7 +70,7 @@ func routeSet(set RouteSet) schema1.RouteSet {
 		out.Routes[i] = route(variable, def.String)
 	}
 	for _, o := range routes.Overrides {
-		out.Overrides = append(out.Overrides, schema1.Override{Name: o.Name, Replaced: Position(o.Replaced), Kept: Position(o.Kept)})
+		out.Overrides = append(out.Overrides, schema0.Override{Name: o.Name, Replaced: Position(o.Replaced), Kept: Position(o.Kept)})
 	}
 	return out
 }
@@ -90,8 +90,8 @@ func variableNamed(pkg source.Package, name string) source.Variable {
 // Position is the name without its quotes. Template runs from the define
 // clause to the clause that closes it; a template with no define clause is
 // the text its Define span covers.
-func route(variable source.Variable, name string) schema1.Route {
-	out := schema1.Route{Name: name}
+func route(variable source.Variable, name string) schema0.Route {
+	out := schema0.Route{Name: name}
 	def, ok := variable.Definitions[name]
 	if !ok {
 		return out
@@ -107,14 +107,14 @@ func route(variable source.Variable, name string) schema1.Route {
 	return out
 }
 
-func configuration(report analysis.ConfigurationReport) []schema1.SettingGroup {
-	groups := make([]schema1.SettingGroup, len(report))
+func configuration(report analysis.ConfigurationReport) []schema0.SettingGroup {
+	groups := make([]schema0.SettingGroup, len(report))
 	for i, group := range report {
-		settings := make([]schema1.Setting, len(group.Settings))
+		settings := make([]schema0.Setting, len(group.Settings))
 		for j, line := range group.Settings {
-			settings[j] = schema1.Setting{Key: line.Key, Value: line.Value.Any()}
+			settings[j] = schema0.Setting{Key: line.Key, Value: line.Value.Any()}
 		}
-		groups[i] = schema1.SettingGroup{Source: group.Source, File: group.File, Settings: settings}
+		groups[i] = schema0.SettingGroup{Source: group.Source, File: group.File, Settings: settings}
 	}
 	return groups
 }

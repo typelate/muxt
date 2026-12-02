@@ -1,18 +1,20 @@
-// Package schema1 holds the structures the muxt command prints with
+// Package schema0 holds the structures the muxt command prints with
 // --format json. Decode a command's standard output into the type named
 // for it: Routes for muxt, TemplateCalls for muxt list-template-calls,
 // TemplateCallers for muxt list-template-callers, Module for muxt
 // explore-module and Mutations for muxt test-template-mutations.
 //
 // Every key is snake_case. The commands build and encode these types, so the
-// structures and the output cannot disagree. A member that a later muxt adds
-// does not change Version; a removed or renamed member, or one that changes
-// meaning, is a new package, schema2.
-package schema1
+// structures and the output cannot disagree.
+//
+// Schema 0 may change in any muxt release until muxt reaches version 1. A
+// release that changes it says so in its notes. MuxtVersion names the release
+// that printed an output.
+package schema0
 
 // Version is the schema number every output of this package carries, as the
 // value of its "schema" member.
-const Version = 1
+const Version = 0
 
 // Position is a place in a file, or a stretch of it when the end is set.
 type Position struct {

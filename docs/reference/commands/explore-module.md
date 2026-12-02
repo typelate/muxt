@@ -27,7 +27,7 @@ This is the output of `muxt generate --use-receiver-type=Server --output-routes-
 
 ```json
 {
-	"schema": 1,
+	"schema": 0,
 	"muxt_version": "(devel)",
 	"path": "example.com/m",
 	"dir": "/home/me/m",

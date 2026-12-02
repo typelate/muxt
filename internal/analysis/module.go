@@ -20,7 +20,7 @@ import (
 )
 
 // Module is the muxt packages of a module. Its --format json form is
-// schema1.Module, built by internal/output.
+// schema0.Module, built by internal/output.
 type Module struct {
 	ModulePath string
 	ModuleDir  string

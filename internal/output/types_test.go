@@ -9,7 +9,7 @@ import (
 	"github.com/typelate/muxt/internal/fake"
 	"github.com/typelate/muxt/internal/output"
 	"github.com/typelate/muxt/internal/source"
-	"github.com/typelate/muxt/output/schema1"
+	"github.com/typelate/muxt/output/schema0"
 )
 
 const typesSource = `package m
@@ -180,7 +180,7 @@ func TestNewTypeMentionPosition(t *testing.T) {
 	if server.Position == nil {
 		t.Fatalf("Server has no position")
 	}
-	want := schema1.Position{File: "a.go", Line: 3, Column: 6, Offset: 16}
+	want := schema0.Position{File: "a.go", Line: 3, Column: 6, Offset: 16}
 	if *server.Position != want {
 		t.Errorf("Server position = %+v, want %+v", *server.Position, want)
 	}

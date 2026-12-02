@@ -73,7 +73,7 @@ func TestGreeting(t *testing.T) {
 }
 -- want.txt --
 {
-	"schema": 1,
+	"schema": 0,
 	"muxt_version": "(devel)",
 	"dry_run": true,
 	"seed": 1,

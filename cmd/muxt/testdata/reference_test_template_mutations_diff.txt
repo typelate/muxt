@@ -136,7 +136,7 @@ unchanged since HEAD, not mutated:
 Error: --diff no-such-revision: exit status 128: fatal: Needed a single revision
 -- want-json.txt --
 {
-	"schema": 1,
+	"schema": 0,
 	"muxt_version": "(devel)",
 	"dry_run": true,
 	"seed": 1,

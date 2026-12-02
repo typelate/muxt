@@ -14,13 +14,13 @@ import (
 
 	"github.com/typelate/muxt/internal/composite"
 	"github.com/typelate/muxt/internal/output"
-	"github.com/typelate/muxt/output/schema1"
+	"github.com/typelate/muxt/output/schema0"
 )
 
 // jsonContract states what every command's --format json output promises its
 // reader: it decodes into the public type of its command with unknown members
 // rejected, by encoding/json/v2 and by encoding/json, and encodes back to the
-// same bytes. The commands build and encode schema1's types, so the two cannot
+// same bytes. The commands build and encode schema0's types, so the two cannot
 // disagree; this is the test that says so when one does.
 //
 // It returns the decoded value for a test to read. Every key named "file" or
@@ -74,14 +74,14 @@ func requireSameFile(t *testing.T, want, got string, msg ...any) {
 
 // withoutPosition is id with its position left out, for a test that states the
 // name and package apart from the place.
-func withoutPosition(id schema1.Identifier) schema1.Identifier {
+func withoutPosition(id schema0.Identifier) schema0.Identifier {
 	id.Position = nil
 	return id
 }
 
 // requireDeclaredAt fails unless pos is the place of the first marker in the
 // file: its offset, its line and its column in bytes.
-func requireDeclaredAt(t *testing.T, file, marker string, pos *schema1.Position, msg string) {
+func requireDeclaredAt(t *testing.T, file, marker string, pos *schema0.Position, msg string) {
 	t.Helper()
 	require.NotNil(t, pos, msg)
 	data, err := os.ReadFile(file)
@@ -120,12 +120,12 @@ func contractModuleWithAsset(t *testing.T) string {
 
 // listingContract is jsonContract for the output of command, list-template-calls
 // or list-template-callers, which have one shape under two types.
-func listingContract(t *testing.T, command, stdout string) schema1.TemplateCalls {
+func listingContract(t *testing.T, command, stdout string) schema0.TemplateCalls {
 	t.Helper()
 	if command == "list-template-callers" {
-		return schema1.TemplateCalls(jsonContract[schema1.TemplateCallers](t, stdout))
+		return schema0.TemplateCalls(jsonContract[schema0.TemplateCallers](t, stdout))
 	}
-	return jsonContract[schema1.TemplateCalls](t, stdout)
+	return jsonContract[schema0.TemplateCalls](t, stdout)
 }
 
 // twoVariableModule is a package with two templates variables, each with a
@@ -268,7 +268,7 @@ func init() {
 	require.NotNil(t, data, "data")
 	assert.Equal(t, "time.Time", data.Text, "data text")
 	require.Len(t, data.Names, 1, "data names")
-	assert.Equal(t, schema1.Identifier{Name: "Time", Package: "time"}, data.Names[0].Identifier, "time.Time has a package and no position")
+	assert.Equal(t, schema0.Identifier{Name: "Time", Package: "time"}, data.Names[0].Identifier, "time.Time has a package and no position")
 }
 
 // TestJSONContractImportedSignatureType states that a receiver method's
@@ -304,14 +304,14 @@ func main() {}
 	stdout, _, err := execute(t, dir, "--use-receiver-type=Server", "--format", "json")
 	require.NoError(t, err, "muxt --format json")
 
-	got := jsonContract[schema1.Routes](t, stdout)
+	got := jsonContract[schema0.Routes](t, stdout)
 	require.Len(t, got.Sets, 1, "sets")
 	require.Len(t, got.Sets[0].ReceiverMethods, 1, "receiver_methods")
 	method := got.Sets[0].ReceiverMethods[0]
 	requireDeclaredAt(t, filepath.Join(dir, "template.go"), "Home(ctx", method.Position, "Home position")
 	assert.Equal(t, "func(ctx context.Context) any", method.Signature.Text, "signature text")
 	require.Len(t, method.Signature.Names, 2, "signature names: context.Context and any")
-	assert.Equal(t, schema1.Identifier{Name: "Context", Package: "context"}, method.Signature.Names[0].Identifier, "context.Context has a package and no position")
+	assert.Equal(t, schema0.Identifier{Name: "Context", Package: "context"}, method.Signature.Names[0].Identifier, "context.Context has a package and no position")
 }
 
 // TestJSONContractReceiverInAnotherPackage states that a receiver declared in
@@ -357,22 +357,22 @@ func main() {}
 	stdout, _, err := execute(t, dir, "--use-receiver-type=Server", "--use-receiver-type-package=example.com/rich/domain", "--format", "json")
 	require.NoError(t, err, "muxt --format json")
 
-	got := jsonContract[schema1.Routes](t, stdout)
+	got := jsonContract[schema0.Routes](t, stdout)
 	require.Len(t, got.Sets, 1, "sets")
 	set := got.Sets[0]
 	file := filepath.Join(dir, "domain", "domain.go")
 	require.NotNil(t, set.Receiver, "receiver")
-	assert.Equal(t, schema1.Identifier{Name: "Server", Package: "example.com/rich/domain"}, withoutPosition(*set.Receiver), "receiver")
+	assert.Equal(t, schema0.Identifier{Name: "Server", Package: "example.com/rich/domain"}, withoutPosition(*set.Receiver), "receiver")
 	requireDeclaredAt(t, file, "Server struct", set.Receiver.Position, "receiver position")
 	require.Len(t, set.ReceiverMethods, 1, "receiver_methods")
 	method := set.ReceiverMethods[0]
 	requireDeclaredAt(t, file, "Home(ctx", method.Position, "Home position")
 	assert.Equal(t, "func(ctx context.Context, r *net/http.Request) example.com/rich/domain.Page", method.Signature.Text, "signature text")
 	require.Len(t, method.Signature.Names, 3, "signature names: context.Context, http.Request and domain.Page")
-	assert.Equal(t, schema1.Identifier{Name: "Context", Package: "context"}, method.Signature.Names[0].Identifier, "context.Context has a package and no position")
-	assert.Equal(t, schema1.Identifier{Name: "Request", Package: "net/http"}, method.Signature.Names[1].Identifier, "http.Request has a package and no position")
+	assert.Equal(t, schema0.Identifier{Name: "Context", Package: "context"}, method.Signature.Names[0].Identifier, "context.Context has a package and no position")
+	assert.Equal(t, schema0.Identifier{Name: "Request", Package: "net/http"}, method.Signature.Names[1].Identifier, "http.Request has a package and no position")
 	page := method.Signature.Names[2].Identifier
-	assert.Equal(t, schema1.Identifier{Name: "Page", Package: "example.com/rich/domain"}, withoutPosition(page), "domain.Page")
+	assert.Equal(t, schema0.Identifier{Name: "Page", Package: "example.com/rich/domain"}, withoutPosition(page), "domain.Page")
 	requireDeclaredAt(t, file, "Page struct", page.Position, "domain.Page position")
 }
 
@@ -400,7 +400,7 @@ var templates = template.Must(template.New("").Parse("{{define \"GET / F()\"}}x\
 	stdout, _, err := execute(t, dir, "--use-receiver-type=Server", "--format", "json")
 	require.NoError(t, err, "muxt --format json")
 
-	got := jsonContract[schema1.Routes](t, stdout)
+	got := jsonContract[schema0.Routes](t, stdout)
 	require.Len(t, got.Sets, 1, "sets")
 	require.Len(t, got.Sets[0].Routes, 1, "routes")
 	route := got.Sets[0].Routes[0]
@@ -420,14 +420,14 @@ func TestJSONContract(t *testing.T) {
 			require.NoError(t, err, "%s --format json", command)
 
 			got := listingContract(t, command, stdout)
-			assert.Equal(t, schema1.Version, got.Schema, "schema")
+			assert.Equal(t, schema0.Version, got.Schema, "schema")
 			assert.NotEmpty(t, got.MuxtVersion, "muxt_version")
 			require.Len(t, got.Sets, 1, "a run over one package has one set")
 			set := got.Sets[0]
 			assert.Empty(t, set.Key, "key of a run that read no muxt.json")
 			assert.Empty(t, set.Entry, "entry of a run that read no muxt.json")
-			assert.Equal(t, schema1.Package{Path: "example.com", Dir: wd}, set.Package, "package")
-			assert.Equal(t, schema1.Identifier{Name: "templates", Package: "example.com"}, withoutPosition(set.TemplatesVariable), "templates_variable")
+			assert.Equal(t, schema0.Package{Path: "example.com", Dir: wd}, set.Package, "package")
+			assert.Equal(t, schema0.Identifier{Name: "templates", Package: "example.com"}, withoutPosition(set.TemplatesVariable), "templates_variable")
 			requireDeclaredAt(t, filepath.Join(wd, "template.go"), "templates = ", set.TemplatesVariable.Position, "templates_variable position")
 			require.NotEmpty(t, set.Templates, "templates")
 			for _, templates := range set.Templates {
@@ -478,26 +478,26 @@ func TestJSONContract(t *testing.T) {
 		stdout, _, err := execute(t, wd, "--use-receiver-type=Server", "--format", "json")
 		require.NoError(t, err, "muxt --format json")
 
-		got := jsonContract[schema1.Routes](t, stdout)
-		assert.Equal(t, schema1.Version, got.Schema, "schema")
+		got := jsonContract[schema0.Routes](t, stdout)
+		assert.Equal(t, schema0.Version, got.Schema, "schema")
 		assert.NotEmpty(t, got.MuxtVersion, "muxt_version")
 		require.Len(t, got.Sets, 1, "a run over one package has one set")
 		set := got.Sets[0]
 		assert.Empty(t, set.Key, "key of a run that read no muxt.json")
-		assert.Equal(t, schema1.Package{Path: "example.com", Dir: wd}, set.Package, "package")
+		assert.Equal(t, schema0.Package{Path: "example.com", Dir: wd}, set.Package, "package")
 		file := filepath.Join(wd, "template.go")
-		assert.Equal(t, schema1.Identifier{Name: "templates", Package: "example.com"}, withoutPosition(set.TemplatesVariable), "templates_variable")
+		assert.Equal(t, schema0.Identifier{Name: "templates", Package: "example.com"}, withoutPosition(set.TemplatesVariable), "templates_variable")
 		requireDeclaredAt(t, file, "templates = ", set.TemplatesVariable.Position, "templates_variable position")
 		require.NotNil(t, set.Receiver, "receiver")
-		assert.Equal(t, schema1.Identifier{Name: "Server", Package: "example.com"}, withoutPosition(*set.Receiver), "receiver")
+		assert.Equal(t, schema0.Identifier{Name: "Server", Package: "example.com"}, withoutPosition(*set.Receiver), "receiver")
 		requireDeclaredAt(t, file, "Server struct", set.Receiver.Position, "receiver position")
 		require.Len(t, set.ReceiverMethods, 1, "receiver_methods")
-		assert.Equal(t, schema1.Identifier{Name: "Home", Package: "example.com"}, withoutPosition(set.ReceiverMethods[0].Identifier), "receiver method")
+		assert.Equal(t, schema0.Identifier{Name: "Home", Package: "example.com"}, withoutPosition(set.ReceiverMethods[0].Identifier), "receiver method")
 		requireDeclaredAt(t, file, "Home() any", set.ReceiverMethods[0].Position, "receiver method position")
 		signature := set.ReceiverMethods[0].Signature
 		assert.Equal(t, "func() any", signature.Text, "receiver method signature")
 		require.Len(t, signature.Names, 1, "receiver method signature names")
-		assert.Equal(t, schema1.Identifier{Name: "any"}, signature.Names[0].Identifier, "any is a builtin: a name alone")
+		assert.Equal(t, schema0.Identifier{Name: "any"}, signature.Names[0].Identifier, "any is a builtin: a name alone")
 		require.Len(t, set.Routes, 1, "routes")
 		assert.Equal(t, "GET / Home()", set.Routes[0].Name, "route name, without a separator or source text")
 		requireSameFile(t, filepath.Join(wd, "old.gohtml"), set.Routes[0].Position.File, "route position file")
@@ -514,7 +514,7 @@ func TestJSONContract(t *testing.T) {
 		stdout, _, err := execute(t, dir, "--format", "json")
 		require.NoError(t, err, "muxt --format json")
 
-		got := jsonContract[schema1.Routes](t, stdout)
+		got := jsonContract[schema0.Routes](t, stdout)
 		require.Len(t, got.Sets, 2, "a set per entry")
 		assert.Equal(t, []string{testModule + "/workspace", testModule}, []string{got.Sets[0].Key, got.Sets[1].Key}, "keys")
 		assert.Equal(t, []string{`packages["example.com/m/workspace"][0]`, `packages["example.com/m"][0]`}, []string{got.Sets[0].Entry, got.Sets[1].Entry}, "entries")
@@ -534,7 +534,7 @@ func TestJSONContract(t *testing.T) {
 		stdout, _, err := execute(t, wd, "--use-templates-variable=adminTemplates", "--use-templates-variable=publicTemplates", "--format", "json")
 		require.NoError(t, err, "muxt --format json")
 
-		got := jsonContract[schema1.Routes](t, stdout)
+		got := jsonContract[schema0.Routes](t, stdout)
 		require.Len(t, got.Sets, 2, "a set per templates variable")
 		assert.Equal(t, []string{"adminTemplates", "publicTemplates"}, []string{got.Sets[0].TemplatesVariable.Name, got.Sets[1].TemplatesVariable.Name}, "templates variables")
 		var lists int
@@ -559,7 +559,7 @@ func TestJSONContract(t *testing.T) {
 		stdout, _, err := execute(t, filepath.Join(dir, "workspace"), "--format", "json")
 		require.NoError(t, err, "muxt --format json")
 
-		got := jsonContract[schema1.Routes](t, stdout)
+		got := jsonContract[schema0.Routes](t, stdout)
 		require.Len(t, got.Sets, 1, "sets")
 		require.Len(t, got.Sets[0].Overrides, 1, "overrides")
 		override := got.Sets[0].Overrides[0]
@@ -605,8 +605,8 @@ func Render(w io.Writer, greeting Greeting) error {
 		stdout, _, err := execute(t, wd, "test-template-mutations", "--dry-run", "--seed", "1", "--format", "json")
 		require.NoError(t, err, "test-template-mutations --dry-run --format json")
 
-		got := jsonContract[schema1.Mutations](t, stdout)
-		assert.Equal(t, schema1.Version, got.Schema, "schema")
+		got := jsonContract[schema0.Mutations](t, stdout)
+		assert.Equal(t, schema0.Version, got.Schema, "schema")
 		assert.NotEmpty(t, got.MuxtVersion, "muxt_version")
 		require.Len(t, got.Groups, 1, "groups")
 		group := got.Groups[0]
@@ -628,8 +628,8 @@ func Render(w io.Writer, greeting Greeting) error {
 		stdout, _, err := execute(t, wd, "explore-module", "--format", "json")
 		require.NoError(t, err, "explore-module --format json")
 
-		got := jsonContract[schema1.Module](t, stdout)
-		assert.Equal(t, schema1.Version, got.Schema, "schema")
+		got := jsonContract[schema0.Module](t, stdout)
+		assert.Equal(t, schema0.Version, got.Schema, "schema")
 		require.Len(t, got.Packages, 1, "packages")
 		assets := got.Packages[0].ExternalAssets
 		require.Len(t, assets, 1, "external assets")
@@ -643,7 +643,7 @@ func Render(w io.Writer, greeting Greeting) error {
 		config := got.Packages[0].Config
 		for _, tt := range []struct {
 			name, text string
-			id         schema1.Identifier
+			id         schema0.Identifier
 		}{
 			{"routes_function", "func TemplateRoutes(", config.RoutesFunction},
 			{"receiver_interface", "type RoutesReceiver ", config.ReceiverInterface},
@@ -673,7 +673,7 @@ func Render(w io.Writer, greeting Greeting) error {
 		stdout, _, err := execute(t, dir, "explore-module", "--format", "json")
 		require.NoError(t, err, "explore-module --format json")
 
-		got := jsonContract[schema1.Module](t, stdout)
+		got := jsonContract[schema0.Module](t, stdout)
 		require.Len(t, got.Packages, 2, "packages")
 		for _, p := range got.Packages {
 			require.NotNil(t, p.Config.Receiver, "%s receiver", p.Path)

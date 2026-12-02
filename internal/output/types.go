@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/typelate/muxt/internal/source"
-	"github.com/typelate/muxt/output/schema1"
+	"github.com/typelate/muxt/output/schema0"
 )
 
 // NewType is t as text, with each mention of a named type in it and where that
@@ -28,14 +28,14 @@ import (
 //
 // pkg is the package the output describes; a mention's position is read as
 // Identifier reads it.
-func NewType(pkg source.Package, t types.Type, q types.Qualifier) schema1.Type {
+func NewType(pkg source.Package, t types.Type, q types.Qualifier) schema0.Type {
 	if t == nil {
 		// What TypeString writes for a nil type.
-		return schema1.Type{Text: "<nil>"}
+		return schema0.Type{Text: "<nil>"}
 	}
 	w := &typeWriter{pkg: pkg, qualifier: q}
 	w.typ(t)
-	return schema1.Type{Text: w.text.String(), Names: w.names}
+	return schema0.Type{Text: w.text.String(), Names: w.names}
 }
 
 // typeWriter writes a type as go/types does, and records the named types it
@@ -44,7 +44,7 @@ type typeWriter struct {
 	pkg       source.Package
 	qualifier types.Qualifier
 	text      strings.Builder
-	names     []schema1.TypeName
+	names     []schema0.TypeName
 }
 
 func (w *typeWriter) typ(t types.Type) {
@@ -160,7 +160,7 @@ func (w *typeWriter) typeName(obj *types.TypeName) {
 		}
 	}
 	w.text.WriteString(obj.Name())
-	w.names = append(w.names, schema1.TypeName{Identifier: Identifier(w.pkg, obj), Start: start, End: w.text.Len()})
+	w.names = append(w.names, schema0.TypeName{Identifier: Identifier(w.pkg, obj), Start: start, End: w.text.Len()})
 }
 
 func (w *typeWriter) typeArguments(args *types.TypeList) {

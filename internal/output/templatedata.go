@@ -4,7 +4,7 @@ import (
 	"go/types"
 
 	"github.com/typelate/muxt/internal/source"
-	"github.com/typelate/muxt/output/schema1"
+	"github.com/typelate/muxt/output/schema0"
 )
 
 // TemplateData is the receiver and the result types of t when t is the
@@ -12,7 +12,7 @@ import (
 // with a receiver and a result, as in *TemplateData[RoutesReceiver, int64].
 // For any other type both are nil, so a template given a type of the program's
 // own has neither. pkg is the package the output describes.
-func TemplateData(pkg source.Package, t types.Type, name string, q types.Qualifier) (receiver, result *schema1.Type) {
+func TemplateData(pkg source.Package, t types.Type, name string, q types.Qualifier) (receiver, result *schema0.Type) {
 	if pointer, ok := t.(*types.Pointer); ok {
 		t = pointer.Elem()
 	}

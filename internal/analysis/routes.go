@@ -53,7 +53,7 @@ type Override struct {
 }
 
 // Routes is the routes of one templates variable. Its --format json form is
-// schema1.RouteSet, built by internal/output.
+// schema0.RouteSet, built by internal/output.
 type Routes struct {
 	// Variable is the templates variable the routes were found in.
 	Variable        string

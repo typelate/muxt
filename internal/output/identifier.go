@@ -4,7 +4,7 @@ import (
 	"go/types"
 
 	"github.com/typelate/muxt/internal/source"
-	"github.com/typelate/muxt/output/schema1"
+	"github.com/typelate/muxt/output/schema0"
 )
 
 // Identifier is the identifier of obj and where it is declared. A builtin such
@@ -18,8 +18,8 @@ import (
 // such as the package of the receiver type. go/types reads every other package
 // from export data, whose importer makes positions up (a $GOROOT-relative
 // file, column 1, an offset that counts lines).
-func Identifier(pkg source.Package, obj types.Object) schema1.Identifier {
-	id := schema1.Identifier{Name: obj.Name()}
+func Identifier(pkg source.Package, obj types.Object) schema0.Identifier {
+	id := schema0.Identifier{Name: obj.Name()}
 	if tn, ok := obj.(*types.TypeName); ok {
 		if _, isParam := types.Unalias(tn.Type()).(*types.TypeParam); isParam {
 			return id
@@ -40,9 +40,9 @@ func Identifier(pkg source.Package, obj types.Object) schema1.Identifier {
 // templatesVariable is the package-level variable of pkg called name, which
 // holds the templates of a set, with where it is declared. A name the package
 // scope does not hold is its name and package alone.
-func templatesVariable(pkg source.Package, name string) schema1.Identifier {
+func templatesVariable(pkg source.Package, name string) schema0.Identifier {
 	if obj := pkg.Types.Scope().Lookup(name); obj != nil {
 		return Identifier(pkg, obj)
 	}
-	return schema1.Identifier{Name: name, Package: pkg.Types.Path()}
+	return schema0.Identifier{Name: name, Package: pkg.Types.Path()}
 }

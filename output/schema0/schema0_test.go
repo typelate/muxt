@@ -1,4 +1,4 @@
-package schema1_test
+package schema0_test
 
 import (
 	"bytes"
@@ -13,14 +13,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/typelate/muxt/output/schema1"
+	"github.com/typelate/muxt/output/schema0"
 )
 
 func parseSource(t *testing.T) *ast.File {
 	t.Helper()
-	f, err := parser.ParseFile(token.NewFileSet(), "schema1.go", nil, parser.ParseComments)
+	f, err := parser.ParseFile(token.NewFileSet(), "schema0.go", nil, parser.ParseComments)
 	if err != nil {
-		t.Fatalf("parsing schema1.go: %v", err)
+		t.Fatalf("parsing schema0.go: %v", err)
 	}
 	return f
 }
@@ -32,7 +32,7 @@ func TestImportsOnlyTheStandardLibrary(t *testing.T) {
 			t.Fatalf("unquoting import %s: %v", spec.Path.Value, err)
 		}
 		if first, _, _ := strings.Cut(path, "/"); strings.Contains(first, ".") {
-			t.Errorf("schema1 imports %q, want the standard library only", path)
+			t.Errorf("schema0 imports %q, want the standard library only", path)
 		}
 	}
 }
@@ -145,71 +145,71 @@ func encode(t *testing.T, v any) []byte {
 	return b
 }
 
-func position(file string, line int) schema1.Position {
-	return schema1.Position{File: file, Line: line, Column: 3, Offset: 40 + line, EndLine: line, EndColumn: 9, EndOffset: 46 + line}
+func position(file string, line int) schema0.Position {
+	return schema0.Position{File: file, Line: line, Column: 3, Offset: 40 + line, EndLine: line, EndColumn: 9, EndOffset: 46 + line}
 }
 
-func identifier(name string) schema1.Identifier {
+func identifier(name string) schema0.Identifier {
 	pos := position("/m/a.go", 4)
-	return schema1.Identifier{Name: name, Package: "example.com/m", Position: &pos}
+	return schema0.Identifier{Name: name, Package: "example.com/m", Position: &pos}
 }
 
-func typeOf(text string) schema1.Type {
-	return schema1.Type{Text: text, Names: []schema1.TypeName{{Identifier: identifier("Server"), Start: 1, End: 7}}}
+func typeOf(text string) schema0.Type {
+	return schema0.Type{Text: text, Names: []schema0.TypeName{{Identifier: identifier("Server"), Start: 1, End: 7}}}
 }
 
 type outputs struct {
-	routes    *schema1.Routes
-	calls     *schema1.TemplateCalls
-	module    *schema1.Module
-	mutations *schema1.Mutations
+	routes    *schema0.Routes
+	calls     *schema0.TemplateCalls
+	module    *schema0.Module
+	mutations *schema0.Mutations
 }
 
 // full is a value of each output type with every member set, so a member
 // that does not survive the round trip, or a tag that v1 and v2 read
 // differently, shows.
 func full() outputs {
-	pkg := schema1.Package{Path: "example.com/m", Dir: "/m"}
+	pkg := schema0.Package{Path: "example.com/m", Dir: "/m"}
 	receiver := identifier("Server")
 	data := typeOf("*TemplateData[*Server, int]")
 	return outputs{
-		routes: &schema1.Routes{Schema: schema1.Version, MuxtVersion: "(devel)", Sets: []schema1.RouteSet{{
+		routes: &schema0.Routes{Schema: schema0.Version, MuxtVersion: "(devel)", Sets: []schema0.RouteSet{{
 			Key: "example.com/m", Entry: `packages["example.com/m"][0]`, Package: pkg,
 			TemplatesVariable: identifier("templates"), Receiver: &receiver,
-			ReceiverMethods: []schema1.Function{{Identifier: identifier("Home"), Signature: typeOf("func() int")}},
-			Functions:       []schema1.Function{},
-			Routes:          []schema1.Route{{Name: "GET /{$} Home()", Position: position("/m/a.gohtml", 1), Template: position("/m/a.gohtml", 1)}},
-			Overrides:       []schema1.Override{{Name: "GET /", Replaced: position("/m/a.gohtml", 1), Kept: position("/m/b.gohtml", 2)}},
-			Configuration: []schema1.SettingGroup{{Source: "flags", File: "/m/muxt.json", Settings: []schema1.Setting{
+			ReceiverMethods: []schema0.Function{{Identifier: identifier("Home"), Signature: typeOf("func() int")}},
+			Functions:       []schema0.Function{},
+			Routes:          []schema0.Route{{Name: "GET /{$} Home()", Position: position("/m/a.gohtml", 1), Template: position("/m/a.gohtml", 1)}},
+			Overrides:       []schema0.Override{{Name: "GET /", Replaced: position("/m/a.gohtml", 1), Kept: position("/m/b.gohtml", 2)}},
+			Configuration: []schema0.SettingGroup{{Source: "flags", File: "/m/muxt.json", Settings: []schema0.Setting{
 				{Key: "output_file", Value: "a_gen.go"}, {Key: "logger", Value: true}, {Key: "templates_variables", Value: []any{"a", "b"}},
 			}}},
 		}}},
-		calls: &schema1.TemplateCalls{Schema: schema1.Version, MuxtVersion: "(devel)", Sets: []schema1.TemplateSet{{
+		calls: &schema0.TemplateCalls{Schema: schema0.Version, MuxtVersion: "(devel)", Sets: []schema0.TemplateSet{{
 			Key: "example.com/m", Entry: `packages["example.com/m"][0]`, Package: pkg, TemplatesVariable: identifier("templates"),
-			Templates: []schema1.TemplateReferences{{Name: "GET /", References: []schema1.TemplateReference{
+			Templates: []schema0.TemplateReferences{{Name: "GET /", References: []schema0.TemplateReference{
 				{Name: "row", Kind: "template", Position: position("/m/a.gohtml", 3), Data: &data},
 			}}},
 		}}},
-		module: &schema1.Module{Schema: schema1.Version, MuxtVersion: "(devel)", Path: "example.com/m", Dir: "/m", Packages: []schema1.ModulePackage{{
+		module: &schema0.Module{Schema: schema0.Version, MuxtVersion: "(devel)", Path: "example.com/m", Dir: "/m", Packages: []schema0.ModulePackage{{
 			Package: pkg, GeneratedBy: "v0.1.0",
-			Config: schema1.PackageConfig{
+			Config: schema0.PackageConfig{
 				RoutesFunction: identifier("TemplateRoutes"), ReceiverInterface: identifier("RoutesReceiver"), Receiver: &receiver,
 				TemplateRoutePathsType: identifier("TemplateRoutePaths"),
 				OutputHTMX:             true, OutputDatastar: true, Logger: true, PathPrefix: true, Middleware: true,
 			},
-			Commands:       schema1.PackageCommands{ListRoutes: "muxt -C /m", Calls: "c", Callers: "d", Check: "e", Generate: "f"},
-			ExternalAssets: []schema1.ExternalAsset{{URL: "https://example.com/a.js", Position: position("/m/a.gohtml", 2)}},
+			Commands:       schema0.PackageCommands{ListRoutes: "muxt -C /m", Calls: "c", Callers: "d", Check: "e", Generate: "f"},
+			ExternalAssets: []schema0.ExternalAsset{{URL: "https://example.com/a.js", Position: position("/m/a.gohtml", 2)}},
 		}}},
-		mutations: &schema1.Mutations{
-			Schema: schema1.Version, MuxtVersion: "(devel)", Baseline: schema1.Baseline{Passed: true, Seconds: 1.5},
+		mutations: &schema0.Mutations{
+			Schema: schema0.Version, MuxtVersion: "(devel)", Baseline: schema0.Baseline{Passed: true, Seconds: 1.5},
 			DryRun: true, Seed: 1, Templates: 1, Complexity: 2, Total: 2, Killed: 1, Flaky: 1, Missed: 1, Skipped: 1,
-			Groups: []schema1.Group{{CallSite: position("/m/a.go", 9), Entry: "GET /", DataType: data, Templates: []schema1.TemplateReport{{
+			Groups: []schema0.Group{{CallSite: position("/m/a.go", 9), Entry: "GET /", DataType: data, Templates: []schema0.TemplateReport{{
 				Template: "GET /", File: "/m/a.gohtml", DataType: data, ViaTemplateCall: true, Complexity: 2,
-				Results: []schema1.Result{{Status: "KILL", Operator: "execute_template", Position: position("/m/a.gohtml", 1), Original: "a", Mutated: "b", Reason: "r", Seconds: 0.5}},
+				Results: []schema0.Result{{Status: "KILL", Operator: "execute_template", Position: position("/m/a.gohtml", 1), Original: "a", Mutated: "b", Reason: "r", Seconds: 0.5}},
 			}}}},
-			Trimmed: []schema1.Trimmed{{CallSite: position("/m/a.go", 9), Template: "row", DataType: data, FirstSeenAt: position("/m/a.go", 5)}},
-			Diff:    "HEAD", DiffError: "e", Unchanged: []schema1.Unchanged{{Template: "x", File: "/m/a.gohtml", DataType: data}},
-			CoverageKnown: true, Unreached: []schema1.Unreached{{Template: "x", File: "/m/a.gohtml", Position: position("/m/a.gohtml", 1), Operator: "o", Mutated: "m"}},
+			Trimmed: []schema0.Trimmed{{CallSite: position("/m/a.go", 9), Template: "row", DataType: data, FirstSeenAt: position("/m/a.go", 5)}},
+			Diff:    "HEAD", DiffError: "e", Unchanged: []schema0.Unchanged{{Template: "x", File: "/m/a.gohtml", DataType: data}},
+			CoverageKnown: true, Unreached: []schema0.Unreached{{Template: "x", File: "/m/a.gohtml", Position: position("/m/a.gohtml", 1), Operator: "o", Mutated: "m"}},
 			IncludeUncoveredNodes: true, Note: "<n> & m",
 		},
 	}
@@ -231,7 +231,7 @@ func TestRoundTrip(t *testing.T) {
 	t.Run("routes", func(t *testing.T) { roundTrip(t, all.routes) })
 	t.Run("calls", func(t *testing.T) { roundTrip(t, all.calls) })
 	t.Run("callers", func(t *testing.T) {
-		callers := schema1.TemplateCallers(*all.calls)
+		callers := schema0.TemplateCallers(*all.calls)
 		roundTrip(t, &callers)
 	})
 	t.Run("module", func(t *testing.T) { roundTrip(t, all.module) })
@@ -258,13 +258,13 @@ func roundTrip[T any](t *testing.T, value *T) {
 }
 
 func TestAbsentMembersAreOmitted(t *testing.T) {
-	got := string(encode(t, &schema1.Identifier{Name: "string"}))
+	got := string(encode(t, &schema0.Identifier{Name: "string"}))
 	for _, key := range []string{"package", "position"} {
 		if strings.Contains(got, `"`+key+`"`) {
 			t.Errorf("builtin identifier %s has %q, want it absent", got, key)
 		}
 	}
-	got = string(encode(t, &schema1.Position{File: "/a", Line: 1, Column: 1}))
+	got = string(encode(t, &schema0.Position{File: "/a", Line: 1, Column: 1}))
 	for _, key := range []string{"end_line", "end_column", "end_offset"} {
 		if strings.Contains(got, `"`+key+`"`) {
 			t.Errorf("position %s has %q, want it absent", got, key)

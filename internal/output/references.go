@@ -5,7 +5,7 @@ import (
 
 	"github.com/typelate/muxt/internal/analysis"
 	"github.com/typelate/muxt/internal/source"
-	"github.com/typelate/muxt/output/schema1"
+	"github.com/typelate/muxt/output/schema0"
 )
 
 // ReferenceSet is the references of one templates variable of one package run,
@@ -27,8 +27,8 @@ type ReferenceSet struct {
 }
 
 // TemplateCalls is what muxt list-template-calls prints with --format json.
-func TemplateCalls(m Meta, sets []ReferenceSet) schema1.TemplateCalls {
-	out := schema1.TemplateCalls{Schema: schema1.Version, MuxtVersion: m.MuxtVersion, Sets: make([]schema1.TemplateSet, len(sets))}
+func TemplateCalls(m Meta, sets []ReferenceSet) schema0.TemplateCalls {
+	out := schema0.TemplateCalls{Schema: schema0.Version, MuxtVersion: m.MuxtVersion, Sets: make([]schema0.TemplateSet, len(sets))}
 	for i, set := range sets {
 		out.Sets[i] = templateSet(set)
 	}
@@ -36,24 +36,24 @@ func TemplateCalls(m Meta, sets []ReferenceSet) schema1.TemplateCalls {
 }
 
 // TemplateCallers is what muxt list-template-callers prints with --format json.
-func TemplateCallers(m Meta, sets []ReferenceSet) schema1.TemplateCallers {
-	return schema1.TemplateCallers(TemplateCalls(m, sets))
+func TemplateCallers(m Meta, sets []ReferenceSet) schema0.TemplateCallers {
+	return schema0.TemplateCallers(TemplateCalls(m, sets))
 }
 
-func templateSet(set ReferenceSet) schema1.TemplateSet {
+func templateSet(set ReferenceSet) schema0.TemplateSet {
 	path := set.Package.Types.Path()
-	templates := make([]schema1.TemplateReferences, len(set.Templates))
+	templates := make([]schema0.TemplateReferences, len(set.Templates))
 	for i, named := range set.Templates {
-		references := make([]schema1.TemplateReference, len(named.References))
+		references := make([]schema0.TemplateReference, len(named.References))
 		for j, ref := range named.References {
 			references[j] = templateReference(set.Package, named.Formatter.Qualifier, set.TemplateDataType, ref)
 		}
-		templates[i] = schema1.TemplateReferences{Name: named.Name, References: references}
+		templates[i] = schema0.TemplateReferences{Name: named.Name, References: references}
 	}
-	return schema1.TemplateSet{
+	return schema0.TemplateSet{
 		Key:               set.Key,
 		Entry:             set.Entry,
-		Package:           schema1.Package{Path: path, Dir: set.Dir},
+		Package:           schema0.Package{Path: path, Dir: set.Dir},
 		TemplatesVariable: templatesVariable(set.Package, set.Variable),
 		Templates:         templates,
 	}
@@ -61,8 +61,8 @@ func templateSet(set ReferenceSet) schema1.TemplateSet {
 
 // templateReference writes the types with q, the qualifier that wrote
 // ref.Data, so the text of the data is the text the text listing prints.
-func templateReference(pkg source.Package, q types.Qualifier, dataType string, ref analysis.TemplateReference) schema1.TemplateReference {
-	out := schema1.TemplateReference{
+func templateReference(pkg source.Package, q types.Qualifier, dataType string, ref analysis.TemplateReference) schema0.TemplateReference {
+	out := schema0.TemplateReference{
 		Name:     ref.Name,
 		Kind:     ref.Kind.String(),
 		Position: Position(ref.Position),

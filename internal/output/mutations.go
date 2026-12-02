@@ -3,18 +3,18 @@ package output
 import (
 	"github.com/typelate/muxt/internal/mutation"
 	"github.com/typelate/muxt/internal/source"
-	"github.com/typelate/muxt/output/schema1"
+	"github.com/typelate/muxt/output/schema0"
 )
 
 // Mutations is what muxt test-template-mutations prints with --format json.
 //
 // The text names files relative to the directory the command ran in; the JSON
 // names them by absolute path, so every file in it is a place a tool can open.
-func Mutations(m Meta, r *mutation.Report) schema1.Mutations {
-	out := schema1.Mutations{
-		Schema:                schema1.Version,
+func Mutations(m Meta, r *mutation.Report) schema0.Mutations {
+	out := schema0.Mutations{
+		Schema:                schema0.Version,
 		MuxtVersion:           m.MuxtVersion,
-		Baseline:              schema1.Baseline{Passed: r.Baseline.Passed, Seconds: r.Baseline.Seconds},
+		Baseline:              schema0.Baseline{Passed: r.Baseline.Passed, Seconds: r.Baseline.Seconds},
 		DryRun:                r.DryRun,
 		Seed:                  r.Seed,
 		Templates:             r.Templates,
@@ -24,8 +24,8 @@ func Mutations(m Meta, r *mutation.Report) schema1.Mutations {
 		Flaky:                 r.Flaky,
 		Missed:                r.Missed,
 		Skipped:               r.Skipped,
-		Groups:                make([]schema1.Group, len(r.Groups)),
-		Trimmed:               make([]schema1.Trimmed, len(r.Trimmed)),
+		Groups:                make([]schema0.Group, len(r.Groups)),
+		Trimmed:               make([]schema0.Trimmed, len(r.Trimmed)),
 		Diff:                  r.Diff,
 		DiffError:             r.DiffError,
 		CoverageKnown:         r.CoverageKnown,
@@ -36,7 +36,7 @@ func Mutations(m Meta, r *mutation.Report) schema1.Mutations {
 		out.Groups[i] = mutationGroup(r.Package, group)
 	}
 	for i, trimmed := range r.Trimmed {
-		out.Trimmed[i] = schema1.Trimmed{
+		out.Trimmed[i] = schema0.Trimmed{
 			CallSite:    Position(trimmed.CallPosition),
 			Template:    trimmed.Template,
 			DataType:    NewType(r.Package, trimmed.Dot, mutation.DisplayQualifier),
@@ -44,13 +44,13 @@ func Mutations(m Meta, r *mutation.Report) schema1.Mutations {
 		}
 	}
 	for _, u := range r.Unchanged {
-		out.Unchanged = append(out.Unchanged, schema1.Unchanged{Template: u.Template, File: u.AbsoluteFile, DataType: NewType(r.Package, u.Dot, mutation.DisplayQualifier)})
+		out.Unchanged = append(out.Unchanged, schema0.Unchanged{Template: u.Template, File: u.AbsoluteFile, DataType: NewType(r.Package, u.Dot, mutation.DisplayQualifier)})
 	}
 	for _, u := range r.Unreached {
-		out.Unreached = append(out.Unreached, schema1.Unreached{
+		out.Unreached = append(out.Unreached, schema0.Unreached{
 			Template: u.Template,
 			File:     u.AbsoluteFile,
-			Position: schema1.Position{File: u.AbsoluteFile, Line: u.Line, Column: u.Column, Offset: u.Offset},
+			Position: schema0.Position{File: u.AbsoluteFile, Line: u.Line, Column: u.Column, Offset: u.Offset},
 			Operator: string(u.Operator),
 			Mutated:  u.Mutated,
 		})
@@ -58,27 +58,27 @@ func Mutations(m Meta, r *mutation.Report) schema1.Mutations {
 	return out
 }
 
-func mutationGroup(pkg source.Package, group mutation.Group) schema1.Group {
-	out := schema1.Group{
+func mutationGroup(pkg source.Package, group mutation.Group) schema0.Group {
+	out := schema0.Group{
 		CallSite:  Position(group.CallPosition),
 		Entry:     group.Entry,
 		DataType:  NewType(pkg, group.Dot, mutation.DisplayQualifier),
-		Templates: make([]schema1.TemplateReport, len(group.Templates)),
+		Templates: make([]schema0.TemplateReport, len(group.Templates)),
 	}
 	for i, t := range group.Templates {
-		report := schema1.TemplateReport{
+		report := schema0.TemplateReport{
 			Template:        t.Template,
 			File:            t.AbsoluteFile,
 			DataType:        NewType(pkg, t.Dot, mutation.DisplayQualifier),
 			ViaTemplateCall: t.Via,
 			Complexity:      t.Complexity,
-			Results:         make([]schema1.Result, len(t.Results)),
+			Results:         make([]schema0.Result, len(t.Results)),
 		}
 		for j, r := range t.Results {
-			report.Results[j] = schema1.Result{
+			report.Results[j] = schema0.Result{
 				Status:   string(r.Status),
 				Operator: string(r.Operator),
-				Position: schema1.Position{File: t.AbsoluteFile, Line: r.Line, Column: r.Column, Offset: r.Offset},
+				Position: schema0.Position{File: t.AbsoluteFile, Line: r.Line, Column: r.Column, Offset: r.Offset},
 				Original: r.Original,
 				Mutated:  r.Mutated,
 				Reason:   r.Reason,
