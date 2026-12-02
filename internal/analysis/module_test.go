@@ -183,6 +183,21 @@ func TestFindExternalAssets(t *testing.T) {
 	assert.Error(t, err)
 }
 
+func TestFindExternalAssetsReadsALongLine(t *testing.T) {
+	dir := t.TempDir()
+	long := strings.Repeat("x", 70_000)
+	writeFiles(t, dir, map[string]string{
+		"a.gohtml": "<p>" + long + `</p><a href="https://cdn.example.com/x.js">x</a>` + "\n",
+	})
+	path := filepath.Join(dir, "a.gohtml")
+
+	got, err := findExternalAssets(dir)
+	require.NoError(t, err)
+	assert.Equal(t, []ExternalAsset{
+		{URL: "https://cdn.example.com/x.js", File: path, Line: 1, StartCol: 70_017, Offset: 70_016, EndLine: 1, EndCol: 70_045, EndOffset: 70_044},
+	}, got)
+}
+
 func TestScanFileForExternalAssets(t *testing.T) {
 	dir := t.TempDir()
 	writeFiles(t, dir, map[string]string{"a.gohtml": "https://a.example.com and https://b.example.com/x?y=1\n\nhttp://c.example.com"})
