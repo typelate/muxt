@@ -3,6 +3,7 @@ package mutation
 import (
 	"bufio"
 	"fmt"
+	"go/token"
 	"io"
 	"strconv"
 )
@@ -42,18 +43,22 @@ const (
 
 // Result is one mutant and the verdict its test run produced.
 type Result struct {
-	Status   Status   `json:"status"`
-	Operator Operator `json:"operator"`
-	Line     int      `json:"line"`
-	Column   int      `json:"column"`
-	Original string   `json:"original"`
-	Mutated  string   `json:"mutated"`
+	Status   Status
+	Operator Operator
+	// Line and Column locate the action in its file, both one based, with
+	// Column counting bytes; Offset is the zero based byte offset. The
+	// file is its template's AbsoluteFile.
+	Line     int
+	Column   int
+	Offset   int
+	Original string
+	Mutated  string
 
 	// Reason says why a skipped mutant was not run.
-	Reason string `json:"reason,omitempty"`
+	Reason string
 
 	// Seconds is how long the mutant's test run took.
-	Seconds float64 `json:"seconds,omitzero"`
+	Seconds float64
 
 	// mutantIndex locates the mutant this result came from, so the run
 	// does not have to carry the mutants inside the report it prints.
@@ -78,51 +83,69 @@ func (r Result) label() string {
 
 // TemplateReport gathers the mutants found in one template, rendered with
 // one type of dot.
+//
+// File is relative to the directory the command ran in, which is what the
+// text shows; AbsoluteFile is the same file as the JSON output names it.
 type TemplateReport struct {
-	Template   string   `json:"template"`
-	File       string   `json:"file"`
-	DataType   string   `json:"data_type"`
-	Via        bool     `json:"via_template_call"`
-	Complexity int      `json:"complexity"`
-	Results    []Result `json:"results"`
+	Template     string
+	File         string
+	AbsoluteFile string
+	DataType     string
+	Via          bool
+	Complexity   int
+	Results      []Result
 }
 
 // Group gathers the templates reachable from one ExecuteTemplate call.
+// CallSite is the call's position relative to the directory the command ran
+// in, which is what the text shows; CallPosition is where it is, as the JSON
+// output names it.
 type Group struct {
-	CallSite  string           `json:"call_site"`
-	Entry     string           `json:"entry"`
-	DataType  string           `json:"data_type"`
-	Templates []TemplateReport `json:"templates"`
+	CallSite     string
+	CallPosition token.Position
+	Entry        string
+	DataType     string
+	Templates    []TemplateReport
 }
 
 // TrimmedTemplate is a subtree the traversal did not descend into because
 // the same template had already been reached with the same type of dot.
+// CallSite and FirstSeenAt are positions relative to the directory the command
+// ran in, which is what the text shows; CallPosition and FirstSeen are where
+// they are, as the JSON output names them.
 type TrimmedTemplate struct {
-	CallSite    string `json:"call_site"`
-	Template    string `json:"template"`
-	DataType    string `json:"data_type"`
-	FirstSeenAt string `json:"first_seen_at"`
+	CallSite     string
+	CallPosition token.Position
+	Template     string
+	DataType     string
+	FirstSeenAt  string
+	FirstSeen    token.Position
 }
 
 // UnchangedTemplate is a template a --diff run did not mutate: at the
 // revision it read the same and was reached with the same type of dot.
+// AbsoluteFile is File as the JSON output names it.
 type UnchangedTemplate struct {
-	Template string `json:"template"`
-	File     string `json:"file"`
-	DataType string `json:"data_type"`
+	Template     string
+	File         string
+	AbsoluteFile string
+	DataType     string
 }
 
 // UnreachedMutant is a mutant no test reaches: the coverage pre-pass saw
 // no test execute its action. It is skipped unless the run includes
 // uncovered nodes, in which case it runs and is almost certainly missed;
-// either way it is reported, to say why.
+// either way it is reported, to say why. Line, Column and Offset locate the
+// action in its AbsoluteFile as a Result's do.
 type UnreachedMutant struct {
-	Template string   `json:"template"`
-	File     string   `json:"file"`
-	Line     int      `json:"line"`
-	Column   int      `json:"column"`
-	Operator Operator `json:"operator"`
-	Mutated  string   `json:"mutated"`
+	Template     string
+	File         string
+	AbsoluteFile string
+	Line         int
+	Column       int
+	Offset       int
+	Operator     Operator
+	Mutated      string
 
 	// mutantIndex locates the mutant in the plan, so it can be skipped.
 	mutantIndex int
@@ -133,51 +156,52 @@ type UnreachedMutant struct {
 type BaselineResult struct {
 	// Passed is whether the tests pass with no mutation in place. A
 	// mutation run is only meaningful when they do.
-	Passed bool `json:"passed"`
+	Passed bool
 
 	// Seconds is how long the unmutated run took, which is what the
 	// estimate for the whole run is built from.
-	Seconds float64 `json:"seconds,omitzero"`
+	Seconds float64
 }
 
-// Report is the outcome of a whole mutation run.
+// Report is the outcome of a whole mutation run. Its --format json form is
+// schema1.Mutations, built by internal/output.
 type Report struct {
-	Baseline   BaselineResult    `json:"baseline,omitzero"`
-	DryRun     bool              `json:"dry_run"`
-	Seed       uint64            `json:"seed"`
-	Verbose    bool              `json:"-"`
-	Templates  int               `json:"templates"`
-	Complexity int               `json:"complexity"`
-	Total      int               `json:"total"`
-	Killed     int               `json:"killed"`
-	Flaky      int               `json:"flaky,omitzero"`
-	Missed     int               `json:"missed"`
-	Skipped    int               `json:"skipped"`
-	Groups     []Group           `json:"groups"`
-	Trimmed    []TrimmedTemplate `json:"trimmed"`
+	Baseline   BaselineResult
+	DryRun     bool
+	Seed       uint64
+	Verbose    bool
+	Templates  int
+	Complexity int
+	Total      int
+	Killed     int
+	Flaky      int
+	Missed     int
+	Skipped    int
+	Groups     []Group
+	Trimmed    []TrimmedTemplate
 
 	// Diff is the revision a --diff run compared with. DiffError says why
 	// the templates there could not be read, in which case every template
 	// counted as changed; otherwise Unchanged lists the ones left alone.
-	Diff      string              `json:"diff,omitempty"`
-	DiffError string              `json:"diff_error,omitempty"`
-	Unchanged []UnchangedTemplate `json:"unchanged,omitempty"`
+	Diff      string
+	DiffError string
+	Unchanged []UnchangedTemplate
 
 	// CoverageKnown is whether the run knew which template blocks the
 	// tests execute. Only then does Unreached list the mutants no test
 	// reaches; without it nothing is known to be unreached. The summary
 	// line counts them when there are any.
-	CoverageKnown bool              `json:"coverage_known,omitzero"`
-	Unreached     []UnreachedMutant `json:"unreached,omitzero"`
+	CoverageKnown bool
+	Unreached     []UnreachedMutant
 
 	// IncludeUncoveredNodes is whether the unreached mutants were run.
 	// Without it they were skipped, and count among Skipped.
-	IncludeUncoveredNodes bool `json:"include_uncovered_nodes,omitzero"`
+	IncludeUncoveredNodes bool
 
 	// Note says why a run narrowed by --template-pattern or --diff has
 	// nothing to mutate, so an empty report is not read as one that
 	// caught everything.
-	Note string `json:"note,omitempty"`
+	Note string
 }
 
 // Err returns a MissedMutantsError when the run let a mutant through, and

@@ -1,7 +1,9 @@
 package mutation
 
 import (
+	"go/token"
 	"go/types"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -189,7 +191,15 @@ func TestNewPlanTrimsOnlyRepeats(t *testing.T) {
 			p, err := newPlan(t.Context(), greetingConfig(), dir)
 			require.NoError(t, err)
 			assert.Equal(t, tt.mutated, mutatedTemplates(p), "mutated")
-			assert.Equal(t, tt.trimmed, p.trimmed, "trimmed")
+			// CallSite and FirstSeenAt say where each is relative to the module,
+			// which is what is compared; the positions behind them hold the
+			// temporary directory's name.
+			trimmed := slices.Clone(p.trimmed)
+			for i := range trimmed {
+				assert.True(t, trimmed[i].CallPosition.IsValid() && trimmed[i].FirstSeen.IsValid(), "positions of %s", trimmed[i].Template)
+				trimmed[i].CallPosition, trimmed[i].FirstSeen = token.Position{}, token.Position{}
+			}
+			assert.Equal(t, tt.trimmed, trimmed, "trimmed")
 		})
 	}
 }

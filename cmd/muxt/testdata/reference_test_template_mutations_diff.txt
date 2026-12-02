@@ -40,7 +40,7 @@ cmp stdout want-text.txt
 # templates left alone.
 
 muxt test-template-mutations --dry-run --seed 1 --diff HEAD --format json
-cmp stdout want-json.txt
+cmpenv stdout want-json.txt
 
 # A revision the templates cannot be read at, such as one from before the
 # package existed, leaves nothing to compare with, so everything counts as
@@ -136,6 +136,8 @@ unchanged since HEAD, not mutated:
 Error: --diff no-such-revision: exit status 128: fatal: Needed a single revision
 -- want-json.txt --
 {
+	"schema": 1,
+	"muxt_version": "(devel)",
 	"dry_run": true,
 	"seed": 1,
 	"templates": 1,
@@ -146,22 +148,35 @@ Error: --diff no-such-revision: exit status 128: fatal: Needed a single revision
 	"skipped": 0,
 	"groups": [
 		{
-			"call_site": "template.go:20:9",
+			"call_site": {
+				"file": "$WORK/template.go",
+				"line": 20,
+				"column": 9,
+				"offset": 296
+			},
 			"entry": "page",
-			"data_type": "server.Summary",
+			"data_type": {
+				"text": "server.Summary"
+			},
 			"templates": [
 				{
 					"template": "name",
-					"file": "templates.gohtml",
-					"data_type": "string",
+					"file": "$WORK/templates.gohtml",
+					"data_type": {
+						"text": "string"
+					},
 					"via_template_call": true,
 					"complexity": 1,
 					"results": [
 						{
 							"status": "PEND",
 							"operator": "action-zero",
-							"line": 2,
-							"column": 21,
+							"position": {
+								"file": "$WORK/templates.gohtml",
+								"line": 2,
+								"column": 21,
+								"offset": 97
+							},
 							"original": "{{.}}",
 							"mutated": "\"\""
 						}
@@ -175,13 +190,17 @@ Error: --diff no-such-revision: exit status 128: fatal: Needed a single revision
 	"unchanged": [
 		{
 			"template": "page",
-			"file": "templates.gohtml",
-			"data_type": "server.Summary"
+			"file": "$WORK/templates.gohtml",
+			"data_type": {
+				"text": "server.Summary"
+			}
 		},
 		{
 			"template": "count",
-			"file": "templates.gohtml",
-			"data_type": "float64"
+			"file": "$WORK/templates.gohtml",
+			"data_type": {
+				"text": "float64"
+			}
 		}
 	]
 }

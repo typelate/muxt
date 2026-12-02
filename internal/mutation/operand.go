@@ -204,11 +204,13 @@ func (e *enumerator) addOperandCombinations(a action) {
 		return
 	}
 	if cases := 1<<len(ops) - 1; cases > e.maxCases {
-		line, column := e.src.lines.at(e.src.fileOffset(r.start))
+		offset := e.src.fileOffset(r.start)
+		line, column := e.src.lines.at(offset)
 		e.notes = append(e.notes, budgetNote{
 			template: e.template,
 			line:     line,
 			column:   column,
+			offset:   offset,
 			inputs:   len(ops),
 			cases:    cases,
 			maxCases: e.maxCases,
@@ -233,6 +235,7 @@ type budgetNote struct {
 	template string
 	line     int
 	column   int
+	offset   int
 	inputs   int
 	cases    int
 	maxCases int

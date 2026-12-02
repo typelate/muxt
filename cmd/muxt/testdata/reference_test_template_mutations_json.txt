@@ -9,10 +9,11 @@
 #
 # The golden file is named want.txt rather than want.json so that txtarfmt
 # leaves it alone: it normalises embedded JSON to two space indentation,
-# and the report is written with tabs.
+# and the report is written with tabs. Every file in the report is absolute,
+# so the golden names the module's directory as $WORK, which cmpenv expands.
 
 muxt test-template-mutations --dry-run --format json --seed 1
-cmp stdout want.txt
+cmpenv stdout want.txt
 
 ! muxt test-template-mutations --format json --seed 1
 stderr '(?m)^Error: 1 mutant missed$'
@@ -72,6 +73,8 @@ func TestGreeting(t *testing.T) {
 }
 -- want.txt --
 {
+	"schema": 1,
+	"muxt_version": "(devel)",
 	"dry_run": true,
 	"seed": 1,
 	"templates": 1,
@@ -82,38 +85,59 @@ func TestGreeting(t *testing.T) {
 	"skipped": 0,
 	"groups": [
 		{
-			"call_site": "template.go:20:9",
+			"call_site": {
+				"file": "$WORK/template.go",
+				"line": 20,
+				"column": 9,
+				"offset": 294
+			},
 			"entry": "greeting",
-			"data_type": "server.Greeting",
+			"data_type": {
+				"text": "server.Greeting"
+			},
 			"templates": [
 				{
 					"template": "greeting",
-					"file": "templates.gohtml",
-					"data_type": "server.Greeting",
+					"file": "$WORK/templates.gohtml",
+					"data_type": {
+						"text": "server.Greeting"
+					},
 					"via_template_call": false,
 					"complexity": 2,
 					"results": [
 						{
 							"status": "PEND",
 							"operator": "action-zero",
-							"line": 1,
-							"column": 29,
+							"position": {
+								"file": "$WORK/templates.gohtml",
+								"line": 1,
+								"column": 29,
+								"offset": 28
+							},
 							"original": "{{.Name}}",
 							"mutated": "\"\""
 						},
 						{
 							"status": "PEND",
 							"operator": "if-false",
-							"line": 1,
-							"column": 39,
+							"position": {
+								"file": "$WORK/templates.gohtml",
+								"line": 1,
+								"column": 39,
+								"offset": 38
+							},
 							"original": "{{if .Loud}}",
 							"mutated": "false"
 						},
 						{
 							"status": "PEND",
 							"operator": "if-true",
-							"line": 1,
-							"column": 39,
+							"position": {
+								"file": "$WORK/templates.gohtml",
+								"line": 1,
+								"column": 39,
+								"offset": 38
+							},
 							"original": "{{if .Loud}}",
 							"mutated": "true"
 						}

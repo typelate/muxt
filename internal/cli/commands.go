@@ -36,7 +36,7 @@ func Commands(wd string, args []string, getEnv func(string) string, stdin io.Rea
 		generate:  generateRunner(load.InDirectories),
 		callers:   callersRunner(load.InDirectories, cliVersion),
 		calls:     callsRunner(load.InDirectories, cliVersion),
-		mutations: runTemplateMutations,
+		mutations: templateMutationsRunner(cliVersion),
 		format:    runFormatCommand,
 		test:      testRunner(runGoTest, templatecover.Prepare, loadSources),
 		load:      load.InDirectories,

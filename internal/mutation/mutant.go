@@ -84,8 +84,9 @@ type mutant struct {
 	Path string
 
 	// Line and Column locate the action's left delimiter in File, both
-	// one based, with Column counting bytes.
-	Line, Column int
+	// one based, with Column counting bytes. Offset is its zero based
+	// byte offset in File.
+	Line, Column, Offset int
 
 	// edits are the substitutions the mutation makes, sorted by start
 	// and non-overlapping.
@@ -301,7 +302,8 @@ func (e *enumerator) appendMutant(r region, operator Operator, change edit) {
 
 // appendEdits records a mutant made of one or more substitutions.
 func (e *enumerator) appendEdits(r region, operator Operator, edits []edit, detail string) {
-	line, column := e.src.lines.at(e.src.fileOffset(r.start))
+	offset := e.src.fileOffset(r.start)
+	line, column := e.src.lines.at(offset)
 	e.mutants = append(e.mutants, mutant{
 		Operator: operator,
 		Template: e.template,
@@ -310,6 +312,7 @@ func (e *enumerator) appendEdits(r region, operator Operator, edits []edit, deta
 		src:      e.src,
 		Line:     line,
 		Column:   column,
+		Offset:   offset,
 		edits:    edits,
 		detail:   detail,
 		action:   e.src.text[r.start:r.end],

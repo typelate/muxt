@@ -299,6 +299,56 @@ func TestJSONContract(t *testing.T) {
 		goldenJSON(t, "muxt-overrides", dir, stdout)
 	})
 
+	t.Run("test-template-mutations", func(t *testing.T) {
+		if testing.Short() {
+			t.Skip("loads packages with the go command")
+		}
+		wd := t.TempDir()
+		writeTestFile(t, wd, "go.mod", "module server\n\ngo 1.24\n")
+		writeTestFile(t, wd, "templates.gohtml", `{{define "greeting"}}Hello, {{.Name}}!{{if .Loud}} !!!{{end}}{{end}}`+"\n")
+		writeTestFile(t, wd, "template.go", `package server
+
+import (
+	"embed"
+	"html/template"
+	"io"
+)
+
+//go:embed *.gohtml
+var templateFiles embed.FS
+
+var templates = template.Must(template.ParseFS(templateFiles, "*.gohtml"))
+
+type Greeting struct {
+	Name string
+	Loud bool
+}
+
+func Render(w io.Writer, greeting Greeting) error {
+	return templates.ExecuteTemplate(w, "greeting", greeting)
+}
+`)
+
+		stdout, _, err := execute(t, wd, "test-template-mutations", "--dry-run", "--seed", "1", "--format", "json")
+		require.NoError(t, err, "test-template-mutations --dry-run --format json")
+
+		got := jsonContract[schema1.Mutations](t, stdout)
+		assert.Equal(t, schema1.Version, got.Schema, "schema")
+		assert.NotEmpty(t, got.MuxtVersion, "muxt_version")
+		require.Len(t, got.Groups, 1, "groups")
+		group := got.Groups[0]
+		requireSameFile(t, filepath.Join(wd, "template.go"), group.CallSite.File, "call site file")
+		assert.Equal(t, [2]int{20, 9}, [2]int{group.CallSite.Line, group.CallSite.Column}, "call site line and column")
+		assert.Equal(t, "server.Greeting", group.DataType.Text, "data_type")
+		require.Len(t, group.Templates, 1, "templates")
+		results := group.Templates[0].Results
+		require.Len(t, results, 3, "results")
+		requireSameFile(t, filepath.Join(wd, "templates.gohtml"), results[1].Position.File, "result file")
+		text := `{{define "greeting"}}Hello, {{.Name}}!{{if .Loud}} !!!{{end}}{{end}}`
+		assert.Equal(t, [3]int{1, 39, strings.Index(text, "{{if")}, [3]int{results[1].Position.Line, results[1].Position.Column, results[1].Position.Offset}, "if-false position")
+		goldenJSON(t, "test-template-mutations", wd, stdout)
+	})
+
 	t.Run("explore-module", func(t *testing.T) {
 		wd := contractModuleWithAsset(t)
 

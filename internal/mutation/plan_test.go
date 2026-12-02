@@ -154,7 +154,8 @@ func TestSelectorReportsTrims(t *testing.T) {
 			trimOf("row", str, "page.go", "page.go"),
 		})
 		require.Len(t, chosen.trimmed, 1)
-		want := TrimmedTemplate{CallSite: "page.go:1:1", Template: "row", DataType: "string", FirstSeenAt: "page.go:1:1"}
+		at := token.Position{Filename: "page.go", Line: 1, Column: 1}
+		want := TrimmedTemplate{CallSite: "page.go:1:1", CallPosition: at, Template: "row", DataType: "string", FirstSeenAt: "page.go:1:1", FirstSeen: at}
 		assert.Equal(t, want, chosen.trimmed[0])
 	})
 

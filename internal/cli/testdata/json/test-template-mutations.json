@@ -1,0 +1,76 @@
+{
+	"schema": 1,
+	"muxt_version": "(devel)",
+	"dry_run": true,
+	"seed": 1,
+	"templates": 1,
+	"complexity": 2,
+	"total": 3,
+	"killed": 0,
+	"missed": 0,
+	"skipped": 0,
+	"groups": [
+		{
+			"call_site": {
+				"file": "$DIR/template.go",
+				"line": 20,
+				"column": 9,
+				"offset": 294
+			},
+			"entry": "greeting",
+			"data_type": {
+				"text": "server.Greeting"
+			},
+			"templates": [
+				{
+					"template": "greeting",
+					"file": "$DIR/templates.gohtml",
+					"data_type": {
+						"text": "server.Greeting"
+					},
+					"via_template_call": false,
+					"complexity": 2,
+					"results": [
+						{
+							"status": "PEND",
+							"operator": "action-zero",
+							"position": {
+								"file": "$DIR/templates.gohtml",
+								"line": 1,
+								"column": 29,
+								"offset": 28
+							},
+							"original": "{{.Name}}",
+							"mutated": "\"\""
+						},
+						{
+							"status": "PEND",
+							"operator": "if-false",
+							"position": {
+								"file": "$DIR/templates.gohtml",
+								"line": 1,
+								"column": 39,
+								"offset": 38
+							},
+							"original": "{{if .Loud}}",
+							"mutated": "false"
+						},
+						{
+							"status": "PEND",
+							"operator": "if-true",
+							"position": {
+								"file": "$DIR/templates.gohtml",
+								"line": 1,
+								"column": 39,
+								"offset": 38
+							},
+							"original": "{{if .Loud}}",
+							"mutated": "true"
+						}
+					]
+				}
+			]
+		}
+	],
+	"trimmed": []
+}

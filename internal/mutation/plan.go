@@ -179,9 +179,10 @@ func (s selector) choose(scopes []scope, trims []trim) selection {
 		if s.before != nil && !s.before.changed(sc) {
 			s.unchanged[key] = struct{}{}
 			chosen.unchanged = append(chosen.unchanged, UnchangedTemplate{
-				Template: sc.template,
-				File:     sc.src.path,
-				DataType: typeDisplay(sc.dataType),
+				Template:     sc.template,
+				File:         sc.src.path,
+				AbsoluteFile: sc.src.file,
+				DataType:     typeDisplay(sc.dataType),
 			})
 			continue
 		}
@@ -200,10 +201,12 @@ func (s selector) choose(scopes []scope, trims []trim) selection {
 			continue
 		}
 		entry := TrimmedTemplate{
-			CallSite:    relativePosition(s.wd, t.call.Position),
-			Template:    t.template,
-			DataType:    typeDisplay(t.dataType),
-			FirstSeenAt: relativePosition(s.wd, t.firstFor.Position),
+			CallSite:     relativePosition(s.wd, t.call.Position),
+			CallPosition: t.call.Position,
+			Template:     t.template,
+			DataType:     typeDisplay(t.dataType),
+			FirstSeenAt:  relativePosition(s.wd, t.firstFor.Position),
+			FirstSeen:    t.firstFor.Position,
 		}
 		if _, said := reported[entry]; said {
 			// One template may invoke a partial several times. That is one
@@ -391,11 +394,12 @@ func (p *plan) add(lt *checked, sc scope, workingDirectory string) {
 	found, notes := mutantsInScope(sc, lt.Functions, p.draw, p.maxCases)
 
 	report := TemplateReport{
-		Template:   sc.template,
-		File:       sc.src.path,
-		DataType:   typeDisplay(sc.dataType),
-		Via:        sc.via,
-		Complexity: complexity(sc.tree.Root),
+		Template:     sc.template,
+		File:         sc.src.path,
+		AbsoluteFile: sc.src.file,
+		DataType:     typeDisplay(sc.dataType),
+		Via:          sc.via,
+		Complexity:   complexity(sc.tree.Root),
 	}
 	p.templates++
 	p.complexity += report.Complexity
@@ -405,6 +409,7 @@ func (p *plan) add(lt *checked, sc scope, workingDirectory string) {
 			Operator: m.Operator,
 			Line:     m.Line,
 			Column:   m.Column,
+			Offset:   m.Offset,
 			Original: m.action,
 			Mutated:  m.detail,
 			Status:   StatusPending,
@@ -441,6 +446,7 @@ func (p *plan) add(lt *checked, sc scope, workingDirectory string) {
 			Operator: OperatorOperands,
 			Line:     note.line,
 			Column:   note.column,
+			Offset:   note.offset,
 			Reason:   note.reason(),
 		})
 	}
@@ -463,10 +469,11 @@ func (p *plan) add(lt *checked, sc scope, workingDirectory string) {
 		}
 	}
 	p.groups = append(p.groups, Group{
-		CallSite:  site,
-		Entry:     sc.call.Template,
-		DataType:  typeDisplay(sc.call.DataType),
-		Templates: []TemplateReport{report},
+		CallSite:     site,
+		CallPosition: sc.call.Position,
+		Entry:        sc.call.Template,
+		DataType:     typeDisplay(sc.call.DataType),
+		Templates:    []TemplateReport{report},
 	})
 }
 
@@ -544,12 +551,14 @@ func (p *plan) findUnreached(parsedFrom parseNameSources) []UnreachedMutant {
 			continue
 		}
 		unreached = append(unreached, UnreachedMutant{
-			Template: m.Template,
-			File:     c.file,
-			Line:     c.result.Line,
-			Column:   c.result.Column,
-			Operator: c.result.Operator,
-			Mutated:  c.result.Mutated,
+			Template:     m.Template,
+			File:         c.file,
+			AbsoluteFile: m.File,
+			Line:         c.result.Line,
+			Column:       c.result.Column,
+			Offset:       c.result.Offset,
+			Operator:     c.result.Operator,
+			Mutated:      c.result.Mutated,
 
 			mutantIndex: c.mutant,
 		})
