@@ -190,10 +190,10 @@ TemplateReference is one {{template}} action or ExecuteTemplate call.
 
 | Key | JSON type | Description |
 |---|---|---|
-| `name` | string | Name is the template the reference names. |
+| `name` | string | Name is the other template of the call: in list-template-calls the template called, in list-template-callers the template whose action makes the call. For an ExecuteTemplate call it is the name passed. |
 | `kind` | string | Kind is "template" or "execute_template". |
 | `position` | [Position](#position) | Position is the stretch of the reference: for a {{template}} action (or the opening clause of a {{block}}), from its "{{" to the byte after its "}}"; for an ExecuteTemplate call, the whole call expression, from its first byte to the byte after its closing parenthesis. |
-| `name_position` | [Position](#position), optional | NamePosition is the stretch of the name of the template the reference calls, inside its quotes; it is absent when the name is not a string literal. |
+| `name_position` | [Position](#position), optional | NamePosition is the stretch of the called template's name inside its quotes, in either listing: in list-template-callers it reads the enclosing template's name, not Name. It is absent when the name is not a string literal. |
 | `data` | [Type](#type), optional | Data is the type the template is given; it is absent when muxt does not know it. |
 | `receiver` | [Type](#type), optional | Receiver is the type of the receiver of the template data, when Data is the set's template data type, such as RoutesReceiver in "*TemplateData[RoutesReceiver, any]"; it is absent otherwise. |
 | `result` | [Type](#type), optional | Result is the type of the result of the template data, such as "any" in "*TemplateData[RoutesReceiver, any]"; it is absent when Receiver is. |

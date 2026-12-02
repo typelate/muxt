@@ -204,7 +204,9 @@ type TemplateReferences struct {
 
 // TemplateReference is one {{template}} action or ExecuteTemplate call.
 type TemplateReference struct {
-	// Name is the template the reference names.
+	// Name is the other template of the call: in list-template-calls the
+	// template called, in list-template-callers the template whose action
+	// makes the call. For an ExecuteTemplate call it is the name passed.
 	Name string `json:"name"`
 	// Kind is "template" or "execute_template".
 	Kind string `json:"kind"`
@@ -213,9 +215,10 @@ type TemplateReference struct {
 	// its "}}"; for an ExecuteTemplate call, the whole call expression, from
 	// its first byte to the byte after its closing parenthesis.
 	Position Position `json:"position"`
-	// NamePosition is the stretch of the name of the template the reference
-	// calls, inside its quotes; it is absent when the name is not a string
-	// literal.
+	// NamePosition is the stretch of the called template's name inside its
+	// quotes, in either listing: in list-template-callers it reads the
+	// enclosing template's name, not Name. It is absent when the name is not
+	// a string literal.
 	NamePosition *Position `json:"name_position,omitzero"`
 	// Data is the type the template is given; it is absent when muxt does
 	// not know it.
