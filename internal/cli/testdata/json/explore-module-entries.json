@@ -1,0 +1,60 @@
+{
+	"schema": 1,
+	"muxt_version": "(devel)",
+	"path": "example.com/m",
+	"dir": "$DIR",
+	"packages": [
+		{
+			"path": "example.com/m",
+			"dir": "$DIR",
+			"generated_by": "v1.2.3",
+			"config": {
+				"routes_function": {
+					"name": "TemplateRoutes"
+				},
+				"receiver_interface": {
+					"name": "RoutesReceiver"
+				},
+				"receiver": {
+					"name": "Root"
+				},
+				"template_route_paths_type": {
+					"name": "TemplateRoutePaths"
+				}
+			},
+			"commands": {
+				"list_routes": "muxt -C $DIR",
+				"calls": "muxt -C $DIR list-template-calls",
+				"callers": "muxt -C $DIR list-template-callers",
+				"check": "muxt -C $DIR check",
+				"generate": "muxt -C $DIR generate"
+			}
+		},
+		{
+			"path": "example.com/m/workspace",
+			"dir": "$DIR/workspace",
+			"generated_by": "v1.2.3",
+			"config": {
+				"routes_function": {
+					"name": "TemplateRoutes"
+				},
+				"receiver_interface": {
+					"name": "RoutesReceiver"
+				},
+				"receiver": {
+					"name": "Space"
+				},
+				"template_route_paths_type": {
+					"name": "TemplateRoutePaths"
+				}
+			},
+			"commands": {
+				"list_routes": "muxt -C $DIR/workspace",
+				"calls": "muxt -C $DIR/workspace list-template-calls",
+				"callers": "muxt -C $DIR/workspace list-template-callers",
+				"check": "muxt -C $DIR/workspace check",
+				"generate": "muxt -C $DIR/workspace generate"
+			}
+		}
+	]
+}

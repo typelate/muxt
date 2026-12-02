@@ -14,6 +14,7 @@ import (
 	"github.com/typelate/muxt/internal/fakeserver"
 	"github.com/typelate/muxt/internal/generate"
 	"github.com/typelate/muxt/internal/load"
+	"github.com/typelate/muxt/internal/output"
 )
 
 // parseModuleHeader reads the arguments recorded in a generated file's
@@ -38,7 +39,7 @@ func parseModuleHeader(args []string) (analysis.PackageConfig, bool) {
 	}, true
 }
 
-func exploreModuleCommand(workingDirectory *string, getEnv func(string) string) *cobra.Command {
+func exploreModuleCommand(workingDirectory *string, getEnv func(string) string, version func() (string, bool)) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     exploreModuleCommandName,
 		Aliases: []string{"explore"},
@@ -51,6 +52,13 @@ func exploreModuleCommand(workingDirectory *string, getEnv func(string) string) 
 			result, err := analysis.NewModule(*workingDirectory, parseModuleHeader, entryHook(getEnv))
 			if err != nil {
 				return err
+			}
+			asJSON, err := isJSON(cmd)
+			if err != nil {
+				return err
+			}
+			if asJSON {
+				return writeJSON(cmd, output.Module(metaFor(version), result))
 			}
 			return writeResult(cmd, cmd.OutOrStdout(), result)
 		},

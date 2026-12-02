@@ -174,9 +174,9 @@ func TestFindExternalAssets(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Equal(t, []ExternalAsset{
-		{URL: "https://cdn.example.com/s.css", File: filepath.Join(dir, "a.gohtml"), Line: 2, StartCol: 13, EndCol: 41},
-		{URL: "http://img.example.com/i.png", File: filepath.Join(dir, "a.gohtml"), Line: 2, StartCol: 55, EndCol: 82},
-		{URL: "https://cdn.example.com/x.js", File: filepath.Join(dir, "b.gohtml"), Line: 1, StartCol: 28, EndCol: 55},
+		{URL: "https://cdn.example.com/s.css", File: filepath.Join(dir, "a.gohtml"), Line: 2, StartCol: 13, Offset: 24, EndLine: 2, EndCol: 42, EndOffset: 53},
+		{URL: "http://img.example.com/i.png", File: filepath.Join(dir, "a.gohtml"), Line: 2, StartCol: 55, Offset: 66, EndLine: 2, EndCol: 83, EndOffset: 94},
+		{URL: "https://cdn.example.com/x.js", File: filepath.Join(dir, "b.gohtml"), Line: 1, StartCol: 28, Offset: 27, EndLine: 1, EndCol: 56, EndOffset: 55},
 	}, got)
 
 	_, err = findExternalAssets(filepath.Join(dir, "missing"))
@@ -191,9 +191,9 @@ func TestScanFileForExternalAssets(t *testing.T) {
 	got, err := scanFileForExternalAssets(path)
 	require.NoError(t, err)
 	assert.Equal(t, []ExternalAsset{
-		{URL: "https://a.example.com", File: path, Line: 1, StartCol: 1, EndCol: 21},
-		{URL: "https://b.example.com/x?y=1", File: path, Line: 1, StartCol: 27, EndCol: 53},
-		{URL: "http://c.example.com", File: path, Line: 3, StartCol: 1, EndCol: 20},
+		{URL: "https://a.example.com", File: path, Line: 1, StartCol: 1, Offset: 0, EndLine: 1, EndCol: 22, EndOffset: 21},
+		{URL: "https://b.example.com/x?y=1", File: path, Line: 1, StartCol: 27, Offset: 26, EndLine: 1, EndCol: 54, EndOffset: 53},
+		{URL: "http://c.example.com", File: path, Line: 3, StartCol: 1, Offset: 55, EndLine: 3, EndCol: 21, EndOffset: 75},
 	}, got)
 
 	_, err = scanFileForExternalAssets(filepath.Join(dir, "missing.gohtml"))

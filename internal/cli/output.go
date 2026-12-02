@@ -94,6 +94,27 @@ func writeResult(cmd *cobra.Command, w io.Writer, result io.WriterTo) error {
 	}
 }
 
+// writeJSON writes v, one of the output/schema1 types, as the command's whole
+// --format json output.
+func writeJSON(cmd *cobra.Command, v any) error {
+	buf, err := output.Encode(v)
+	if err != nil {
+		return err
+	}
+	_, err = cmd.OutOrStdout().Write(buf)
+	return err
+}
+
+// metaFor is what every JSON output states about the run, from the version
+// func commands was given. A binary without a version is a development build.
+func metaFor(version func() (string, bool)) output.Meta {
+	v, ok := version()
+	if !ok {
+		v = "(devel)"
+	}
+	return output.Meta{MuxtVersion: v}
+}
+
 // isJSON reports whether cmd was asked for --format json.
 func isJSON(cmd *cobra.Command) (bool, error) {
 	format, err := cmd.Flags().GetString("format")

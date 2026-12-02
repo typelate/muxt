@@ -1,0 +1,46 @@
+{
+	"schema": 1,
+	"muxt_version": "(devel)",
+	"path": "example.com",
+	"dir": "$DIR",
+	"packages": [
+		{
+			"path": "example.com/a",
+			"dir": "$DIR/a",
+			"generated_by": "(devel)",
+			"config": {
+				"routes_function": {
+					"name": "TemplateRoutes"
+				},
+				"receiver_interface": {
+					"name": "RoutesReceiver"
+				},
+				"template_route_paths_type": {
+					"name": "TemplateRoutePaths"
+				},
+				"logger": true
+			},
+			"commands": {
+				"list_routes": "muxt -C $DIR/a",
+				"calls": "muxt -C $DIR/a list-template-calls",
+				"callers": "muxt -C $DIR/a list-template-callers",
+				"check": "muxt -C $DIR/a check",
+				"generate": "muxt -C $DIR/a generate --output-routes-func-with-logger-param"
+			},
+			"external_assets": [
+				{
+					"url": "https://cdn.example.com/x.js",
+					"position": {
+						"file": "$DIR/a/assets.gohtml",
+						"line": 2,
+						"column": 14,
+						"offset": 33,
+						"end_line": 2,
+						"end_column": 42,
+						"end_offset": 61
+					}
+				}
+			]
+		}
+	]
+}

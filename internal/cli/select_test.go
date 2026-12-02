@@ -2,7 +2,6 @@ package cli
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -19,6 +18,7 @@ import (
 	"github.com/typelate/muxt/internal/generate"
 	"github.com/typelate/muxt/internal/load"
 	"github.com/typelate/muxt/internal/mutation"
+	"github.com/typelate/muxt/output/schema1"
 )
 
 // fieldkit muxt.json files, one per situation of the selection table.
@@ -499,13 +499,7 @@ func testExploreModule(t *testing.T, base string, args []string) {
 	err := commands(base, args, func(string) string { return "" }, func() (string, bool) { return "v1.2.3", true }, strings.NewReader(""), &out, new(bytes.Buffer), runners{})
 	require.NoError(t, err, "explore-module with an entry for a missing directory")
 
-	var module struct {
-		Packages []struct {
-			Dir      string
-			Commands struct{ Generate string }
-		}
-	}
-	require.NoError(t, json.Unmarshal(out.Bytes(), &module), "decoding %s", out.String())
+	module := jsonContract[schema1.Module](t, out.String())
 	got := map[string]string{}
 	for _, p := range module.Packages {
 		rel, err := filepath.Rel(base, p.Dir)

@@ -1,7 +1,6 @@
 package analysis
 
 import (
-	"bufio"
 	"bytes"
 	"encoding/json/v2"
 	"errors"
@@ -17,48 +16,61 @@ import (
 	"github.com/typelate/muxt/internal/header"
 )
 
+// Module is the muxt packages of a module. Its --format json form is
+// schema1.Module, built by internal/output.
 type Module struct {
-	ModulePath string        `json:"module"`
-	ModuleDir  string        `json:"moduleDir"`
-	Packages   []PackageInfo `json:"packages"`
+	ModulePath string
+	ModuleDir  string
+	Packages   []PackageInfo
 }
 
 type PackageInfo struct {
-	Path           string          `json:"path"`
-	Dir            string          `json:"dir"`
-	MuxtVersion    string          `json:"muxtVersion,omitempty"`
-	Config         PackageConfig   `json:"config"`
-	Commands       PackageCommands `json:"commands"`
-	ExternalAssets []ExternalAsset `json:"externalAssets,omitempty"`
+	Path           string
+	Dir            string
+	MuxtVersion    string
+	Config         PackageConfig
+	Commands       PackageCommands
+	ExternalAssets []ExternalAsset
 }
 
 type PackageConfig struct {
-	RoutesFunction         string `json:"routesFunction"`
-	ReceiverInterface      string `json:"receiverInterface"`
-	ReceiverType           string `json:"receiverType,omitempty"`
-	ReceiverPackage        string `json:"receiverPackage,omitempty"`
-	TemplateRoutePathsType string `json:"templateRoutePathsType"`
-	OutputHTMX             bool   `json:"outputHTMX,omitzero"`
-	OutputDatastar         bool   `json:"outputDatastar,omitzero"`
-	Logger                 bool   `json:"logger,omitzero"`
-	PathPrefix             bool   `json:"pathPrefix,omitzero"`
-	Middleware             bool   `json:"middleware,omitzero"`
+	RoutesFunction         string
+	ReceiverInterface      string
+	ReceiverType           string
+	ReceiverPackage        string
+	TemplateRoutePathsType string
+	OutputHTMX             bool
+	OutputDatastar         bool
+	Logger                 bool
+	PathPrefix             bool
+	Middleware             bool
 }
 
 type PackageCommands struct {
-	ListRoutes string `json:"listRoutes"`
-	Calls      string `json:"calls"`
-	Callers    string `json:"callers"`
-	Check      string `json:"check"`
-	Generate   string `json:"generate"`
+	ListRoutes string
+	Calls      string
+	Callers    string
+	Check      string
+	Generate   string
 }
 
+// ExternalAsset is a URL in a template file. The text output prints File, Line
+// and StartCol; the rest is the stretch of the URL, so a reader can find it
+// without counting.
 type ExternalAsset struct {
-	URL      string `json:"url"`
-	File     string `json:"file"`
-	Line     int    `json:"line"`
-	StartCol int    `json:"startCol"`
-	EndCol   int    `json:"endCol"`
+	URL  string
+	File string
+	Line int
+	// StartCol is the 1-based column in bytes of the URL's first byte.
+	StartCol int
+	// Offset is the 0-based byte offset of the URL's first byte in the file.
+	Offset int
+	// EndLine is the line of the byte after the URL; an URL ends on its line.
+	EndLine int
+	// EndCol is the column in bytes of the byte after the URL.
+	EndCol int
+	// EndOffset is the byte offset of the byte after the URL.
+	EndOffset int
 }
 
 func (m *Module) WriteTo(w io.Writer) (int64, error) {
@@ -279,32 +291,36 @@ func findExternalAssets(dir string) ([]ExternalAsset, error) {
 	return assets, nil
 }
 
+// scanFileForExternalAssets finds the URLs in the file, line by line. It reads
+// the whole file and splits it itself, not with a bufio.Scanner, because the
+// scanner does not say where a line starts and a URL's offset needs that.
 func scanFileForExternalAssets(filePath string) ([]ExternalAsset, error) {
-	f, err := os.Open(filePath)
+	data, err := os.ReadFile(filePath)
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = f.Close() }()
 
 	var assets []ExternalAsset
-	scanner := bufio.NewScanner(f)
-	lineNum := 0
-	for scanner.Scan() {
-		lineNum++
-		line := scanner.Text()
-		locs := externalURLPattern.FindAllStringIndex(line, -1)
-		for _, loc := range locs {
+	lineStart := 0
+	for lineNum := 1; lineStart < len(data); lineNum++ {
+		lineEnd := len(data)
+		if i := bytes.IndexByte(data[lineStart:], '\n'); i >= 0 {
+			lineEnd = lineStart + i
+		}
+		line := data[lineStart:lineEnd]
+		for _, loc := range externalURLPattern.FindAllIndex(line, -1) {
 			assets = append(assets, ExternalAsset{
-				URL:      line[loc[0]:loc[1]],
-				File:     filePath,
-				Line:     lineNum,
-				StartCol: loc[0] + 1,
-				EndCol:   loc[1],
+				URL:       string(line[loc[0]:loc[1]]),
+				File:      filePath,
+				Line:      lineNum,
+				StartCol:  loc[0] + 1,
+				Offset:    lineStart + loc[0],
+				EndLine:   lineNum,
+				EndCol:    loc[1] + 1,
+				EndOffset: lineStart + loc[1],
 			})
 		}
-	}
-	if err := scanner.Err(); err != nil {
-		return nil, err
+		lineStart = lineEnd + 1
 	}
 	return assets, nil
 }

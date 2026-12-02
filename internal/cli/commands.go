@@ -150,7 +150,7 @@ The documentation for this version is in the binary:
 		formatCommand(workingDirectory, run.format),
 		listTemplateCallersCommand(workingDirectory, getEnv, run.callers),
 		listTemplateCallsCommand(workingDirectory, getEnv, run.calls),
-		exploreModuleCommand(workingDirectory, getEnv),
+		exploreModuleCommand(workingDirectory, getEnv, version),
 		generateFakeServerCommand(workingDirectory, getEnv),
 		testTemplateMutationsCommand(workingDirectory, getEnv, run.mutations),
 		testCommand(workingDirectory, getEnv, run.test),
