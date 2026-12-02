@@ -35,3 +35,13 @@ func Identifier(pkg source.Package, obj types.Object) schema1.Identifier {
 	}
 	return id
 }
+
+// templatesVariable is the package-level variable of pkg called name, which
+// holds the templates of a set, with where it is declared. A name the package
+// scope does not hold is its name and package alone.
+func templatesVariable(pkg source.Package, name string) schema1.Identifier {
+	if obj := pkg.Types.Scope().Lookup(name); obj != nil {
+		return Identifier(pkg, obj)
+	}
+	return schema1.Identifier{Name: name, Package: pkg.Types.Path()}
+}

@@ -1,8 +1,6 @@
 package output
 
 import (
-	"go/types"
-
 	"github.com/typelate/muxt/internal/analysis"
 	"github.com/typelate/muxt/internal/source"
 	"github.com/typelate/muxt/output/schema1"
@@ -33,26 +31,30 @@ func Routes(m Meta, sets []RouteSet) schema1.Routes {
 }
 
 func routeSet(set RouteSet) schema1.RouteSet {
-	path := set.Package.Types.Path()
 	routes := set.Routes
 	out := schema1.RouteSet{
 		Key:               set.Key,
 		Entry:             set.Entry,
-		Package:           schema1.Package{Path: path, Dir: set.Dir},
-		TemplatesVariable: schema1.Identifier{Name: routes.Variable, Package: path},
+		Package:           schema1.Package{Path: set.Package.Types.Path(), Dir: set.Dir},
+		TemplatesVariable: templatesVariable(set.Package, routes.Variable),
 		ReceiverMethods:   make([]schema1.Function, len(routes.ReceiverMethods)),
 		Functions:         make([]schema1.Function, len(routes.Functions)),
 		Routes:            make([]schema1.Route, len(routes.Definitions)),
 		Configuration:     configuration(set.Configuration),
 	}
 	if routes.Receiver != nil {
-		out.Receiver = namedIdentifier(routes.Receiver)
+		receiver := Identifier(set.Package, routes.Receiver.Obj())
+		out.Receiver = &receiver
 	}
+	// A signature's text is what the text listing prints, so its types are
+	// written with no qualifier: every package is its import path.
 	for i, m := range routes.ReceiverMethods {
-		out.ReceiverMethods[i] = function(m.Name, m.Signature)
+		out.ReceiverMethods[i] = schema1.Function{Identifier: Identifier(set.Package, m.Func), Signature: NewType(set.Package, m.Func.Type(), nil)}
 	}
+	// A function map holds no declaration of its own, so a template function
+	// is its name alone until the map's keys carry positions.
 	for i, f := range routes.Functions {
-		out.Functions[i] = function(f.Name, f.Signature)
+		out.Functions[i] = schema1.Function{Identifier: schema1.Identifier{Name: f.Name}, Signature: NewType(set.Package, f.Type, nil)}
 	}
 	variable := variableNamed(set.Package, routes.Variable)
 	for i, def := range routes.Definitions {
@@ -62,25 +64,6 @@ func routeSet(set RouteSet) schema1.RouteSet {
 		out.Overrides = append(out.Overrides, schema1.Override{Name: o.Name, Replaced: Position(o.Replaced), Kept: Position(o.Kept)})
 	}
 	return out
-}
-
-// namedIdentifier is the identifier of a named type: its name, and the package
-// that declares it.
-func namedIdentifier(named *types.Named) *schema1.Identifier {
-	id := &schema1.Identifier{Name: named.Obj().Name()}
-	if pkg := named.Obj().Pkg(); pkg != nil {
-		id.Package = pkg.Path()
-	}
-	return id
-}
-
-// function is a function or method of the given name whose type is "func" and
-// signature, which is how the analysis keeps it: the parameters and results.
-func function(name, signature string) schema1.Function {
-	return schema1.Function{
-		Identifier: schema1.Identifier{Name: name},
-		Signature:  schema1.Type{Text: "func" + signature},
-	}
 }
 
 func variableNamed(pkg source.Package, name string) source.Variable {

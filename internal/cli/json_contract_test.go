@@ -72,6 +72,29 @@ func requireSameFile(t *testing.T, want, got string, msg ...any) {
 	assert.Equal(t, filepath.Base(want), filepath.Base(got), msg...)
 }
 
+// withoutPosition is id with its position left out, for a test that states the
+// name and package apart from the place.
+func withoutPosition(id schema1.Identifier) schema1.Identifier {
+	id.Position = nil
+	return id
+}
+
+// requireDeclaredAt fails unless pos is the place of the first marker in the
+// file: its offset, its line and its column in bytes.
+func requireDeclaredAt(t *testing.T, file, marker string, pos *schema1.Position, msg string) {
+	t.Helper()
+	require.NotNil(t, pos, msg)
+	data, err := os.ReadFile(file)
+	require.NoError(t, err, "%s: reading %s", msg, file)
+	source := string(data)
+	offset := strings.Index(source, marker)
+	require.GreaterOrEqual(t, offset, 0, "%s: %q is not in the file", msg, marker)
+	line := 1 + strings.Count(source[:offset], "\n")
+	column := offset - strings.LastIndex(source[:offset], "\n")
+	requireSameFile(t, file, pos.File, msg)
+	assert.Equal(t, [3]int{line, column, offset}, [3]int{pos.Line, pos.Column, pos.Offset}, "%s: line, column and offset of %q", msg, marker)
+}
+
 // goldenJSON compares stdout with the golden at testdata/json/name.json after
 // the directory of the fixture became $DIR, so a golden holds no machine path.
 func goldenJSON(t *testing.T, name, dir, stdout string) {
@@ -248,6 +271,49 @@ func init() {
 	assert.Equal(t, schema1.Identifier{Name: "Time", Package: "time"}, data.Names[0].Identifier, "time.Time has a package and no position")
 }
 
+// TestJSONContractImportedSignatureType states that a receiver method's
+// signature names a type of another package with its package and no
+// position, while the method itself has its declaration.
+func TestJSONContractImportedSignatureType(t *testing.T) {
+	if testing.Short() {
+		t.Skip("loads packages with the go command")
+	}
+	dir := t.TempDir()
+	writeTestFile(t, dir, "go.mod", "module example.com\n\ngo 1.24\n")
+	writeTestFile(t, dir, "template.go", `package main
+
+import (
+	"context"
+	"embed"
+	"html/template"
+)
+
+//go:embed *.gohtml
+var source embed.FS
+
+var templates = template.Must(template.ParseFS(source, "*.gohtml"))
+
+type Server struct{}
+
+func (s *Server) Home(ctx context.Context) any { return nil }
+
+func main() {}
+`)
+	writeTestFile(t, dir, "home.gohtml", `{{define "GET / Home(ctx)"}}<h1>Home</h1>{{end}}`+"\n")
+
+	stdout, _, err := execute(t, dir, "--use-receiver-type=Server", "--format", "json")
+	require.NoError(t, err, "muxt --format json")
+
+	got := jsonContract[schema1.Routes](t, stdout)
+	require.Len(t, got.Sets, 1, "sets")
+	require.Len(t, got.Sets[0].ReceiverMethods, 1, "receiver_methods")
+	method := got.Sets[0].ReceiverMethods[0]
+	requireDeclaredAt(t, filepath.Join(dir, "template.go"), "Home(ctx", method.Position, "Home position")
+	assert.Equal(t, "func(ctx context.Context) any", method.Signature.Text, "signature text")
+	require.Len(t, method.Signature.Names, 2, "signature names: context.Context and any")
+	assert.Equal(t, schema1.Identifier{Name: "Context", Package: "context"}, method.Signature.Names[0].Identifier, "context.Context has a package and no position")
+}
+
 func TestJSONContract(t *testing.T) {
 	for _, command := range []string{"list-template-calls", "list-template-callers"} {
 		t.Run(command, func(t *testing.T) {
@@ -267,7 +333,8 @@ func TestJSONContract(t *testing.T) {
 			assert.Empty(t, set.Key, "key of a run that read no muxt.json")
 			assert.Empty(t, set.Entry, "entry of a run that read no muxt.json")
 			assert.Equal(t, schema1.Package{Path: "example.com", Dir: wd}, set.Package, "package")
-			assert.Equal(t, "templates", set.TemplatesVariable.Name, "templates_variable")
+			assert.Equal(t, schema1.Identifier{Name: "templates", Package: "example.com"}, withoutPosition(set.TemplatesVariable), "templates_variable")
+			requireDeclaredAt(t, filepath.Join(wd, "template.go"), "templates = ", set.TemplatesVariable.Position, "templates_variable position")
 			require.NotEmpty(t, set.Templates, "templates")
 			for _, templates := range set.Templates {
 				for _, ref := range templates.References {
@@ -324,12 +391,19 @@ func TestJSONContract(t *testing.T) {
 		set := got.Sets[0]
 		assert.Empty(t, set.Key, "key of a run that read no muxt.json")
 		assert.Equal(t, schema1.Package{Path: "example.com", Dir: wd}, set.Package, "package")
-		assert.Equal(t, "templates", set.TemplatesVariable.Name, "templates_variable")
+		file := filepath.Join(wd, "template.go")
+		assert.Equal(t, schema1.Identifier{Name: "templates", Package: "example.com"}, withoutPosition(set.TemplatesVariable), "templates_variable")
+		requireDeclaredAt(t, file, "templates = ", set.TemplatesVariable.Position, "templates_variable position")
 		require.NotNil(t, set.Receiver, "receiver")
-		assert.Equal(t, schema1.Identifier{Name: "Server", Package: "example.com"}, *set.Receiver, "receiver")
+		assert.Equal(t, schema1.Identifier{Name: "Server", Package: "example.com"}, withoutPosition(*set.Receiver), "receiver")
+		requireDeclaredAt(t, file, "Server struct", set.Receiver.Position, "receiver position")
 		require.Len(t, set.ReceiverMethods, 1, "receiver_methods")
-		assert.Equal(t, "Home", set.ReceiverMethods[0].Name, "receiver method")
-		assert.Equal(t, "func() any", set.ReceiverMethods[0].Signature.Text, "receiver method signature")
+		assert.Equal(t, schema1.Identifier{Name: "Home", Package: "example.com"}, withoutPosition(set.ReceiverMethods[0].Identifier), "receiver method")
+		requireDeclaredAt(t, file, "Home() any", set.ReceiverMethods[0].Position, "receiver method position")
+		signature := set.ReceiverMethods[0].Signature
+		assert.Equal(t, "func() any", signature.Text, "receiver method signature")
+		require.Len(t, signature.Names, 1, "receiver method signature names")
+		assert.Equal(t, schema1.Identifier{Name: "any"}, signature.Names[0].Identifier, "any is a builtin: a name alone")
 		require.Len(t, set.Routes, 1, "routes")
 		assert.Equal(t, "GET / Home()", set.Routes[0].Name, "route name, without a separator or source text")
 		requireSameFile(t, filepath.Join(wd, "old.gohtml"), set.Routes[0].Position.File, "route position file")

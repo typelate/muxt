@@ -9,7 +9,13 @@
 			},
 			"templates_variable": {
 				"name": "templates",
-				"package": "example.com"
+				"package": "example.com",
+				"position": {
+					"file": "$DIR/template.go",
+					"line": 12,
+					"column": 5,
+					"offset": 103
+				}
 			},
 			"templates": [
 				{

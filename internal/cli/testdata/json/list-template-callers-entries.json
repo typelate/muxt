@@ -11,7 +11,13 @@
 			},
 			"templates_variable": {
 				"name": "templates",
-				"package": "example.com/m/workspace"
+				"package": "example.com/m/workspace",
+				"position": {
+					"file": "$DIR/workspace/package.go",
+					"line": 12,
+					"column": 5,
+					"offset": 103
+				}
 			},
 			"templates": [
 				{
@@ -101,7 +107,13 @@
 			},
 			"templates_variable": {
 				"name": "templates",
-				"package": "example.com/m"
+				"package": "example.com/m",
+				"position": {
+					"file": "$DIR/package.go",
+					"line": 13,
+					"column": 5,
+					"offset": 127
+				}
 			},
 			"templates": [
 				{

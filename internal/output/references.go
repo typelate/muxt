@@ -54,7 +54,7 @@ func templateSet(set ReferenceSet) schema1.TemplateSet {
 		Key:               set.Key,
 		Entry:             set.Entry,
 		Package:           schema1.Package{Path: path, Dir: set.Dir},
-		TemplatesVariable: schema1.Identifier{Name: set.Variable, Package: path},
+		TemplatesVariable: templatesVariable(set.Package, set.Variable),
 		Templates:         templates,
 	}
 }

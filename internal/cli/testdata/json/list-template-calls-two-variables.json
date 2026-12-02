@@ -9,7 +9,13 @@
 			},
 			"templates_variable": {
 				"name": "adminTemplates",
-				"package": "example.com/server"
+				"package": "example.com/server",
+				"position": {
+					"file": "$DIR/template.go",
+					"line": 15,
+					"column": 5,
+					"offset": 162
+				}
 			},
 			"templates": [
 				{
@@ -53,7 +59,13 @@
 			},
 			"templates_variable": {
 				"name": "publicTemplates",
-				"package": "example.com/server"
+				"package": "example.com/server",
+				"position": {
+					"file": "$DIR/template.go",
+					"line": 16,
+					"column": 5,
+					"offset": 242
+				}
 			},
 			"templates": [
 				{

@@ -11,17 +11,43 @@
 			},
 			"templates_variable": {
 				"name": "templates",
-				"package": "example.com/m/workspace"
+				"package": "example.com/m/workspace",
+				"position": {
+					"file": "$DIR/workspace/package.go",
+					"line": 12,
+					"column": 5,
+					"offset": 103
+				}
 			},
 			"receiver": {
 				"name": "Space",
-				"package": "example.com/m/workspace"
+				"package": "example.com/m/workspace",
+				"position": {
+					"file": "$DIR/workspace/package.go",
+					"line": 14,
+					"column": 6,
+					"offset": 173
+				}
 			},
 			"receiver_methods": [
 				{
 					"name": "SpacePage",
+					"package": "example.com/m/workspace",
+					"position": {
+						"file": "$DIR/workspace/package.go",
+						"line": 16,
+						"column": 14,
+						"offset": 202
+					},
 					"signature": {
-						"text": "func() any"
+						"text": "func() any",
+						"names": [
+							{
+								"name": "any",
+								"start": 7,
+								"end": 10
+							}
+						]
 					}
 				}
 			],
@@ -156,17 +182,43 @@
 			},
 			"templates_variable": {
 				"name": "templates",
-				"package": "example.com/m"
+				"package": "example.com/m",
+				"position": {
+					"file": "$DIR/package.go",
+					"line": 13,
+					"column": 5,
+					"offset": 127
+				}
 			},
 			"receiver": {
 				"name": "Root",
-				"package": "example.com/m"
+				"package": "example.com/m",
+				"position": {
+					"file": "$DIR/package.go",
+					"line": 15,
+					"column": 6,
+					"offset": 197
+				}
 			},
 			"receiver_methods": [
 				{
 					"name": "RootPage",
+					"package": "example.com/m",
+					"position": {
+						"file": "$DIR/package.go",
+						"line": 17,
+						"column": 13,
+						"offset": 224
+					},
 					"signature": {
-						"text": "func() any"
+						"text": "func() any",
+						"names": [
+							{
+								"name": "any",
+								"start": 7,
+								"end": 10
+							}
+						]
 					}
 				}
 			],

@@ -9,7 +9,13 @@
 			},
 			"templates_variable": {
 				"name": "templates",
-				"package": "example.com/m/workspace"
+				"package": "example.com/m/workspace",
+				"position": {
+					"file": "$DIR/workspace/workspace.go",
+					"line": 13,
+					"column": 5,
+					"offset": 138
+				}
 			},
 			"receiver_methods": [],
 			"functions": [],

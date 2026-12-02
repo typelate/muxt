@@ -9,17 +9,43 @@
 			},
 			"templates_variable": {
 				"name": "templates",
-				"package": "example.com"
+				"package": "example.com",
+				"position": {
+					"file": "$DIR/template.go",
+					"line": 12,
+					"column": 5,
+					"offset": 103
+				}
 			},
 			"receiver": {
 				"name": "Server",
-				"package": "example.com"
+				"package": "example.com",
+				"position": {
+					"file": "$DIR/template.go",
+					"line": 14,
+					"column": 6,
+					"offset": 173
+				}
 			},
 			"receiver_methods": [
 				{
 					"name": "Home",
+					"package": "example.com",
+					"position": {
+						"file": "$DIR/template.go",
+						"line": 16,
+						"column": 18,
+						"offset": 207
+					},
 					"signature": {
-						"text": "func() any"
+						"text": "func() any",
+						"names": [
+							{
+								"name": "any",
+								"start": 7,
+								"end": 10
+							}
+						]
 					}
 				}
 			],
