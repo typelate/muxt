@@ -1,5 +1,5 @@
 // Package output turns what the analysis and mutation commands report into the
-// public output/schema0 structures and writes them as --format json.
+// public command/schema0 structures and writes them as --format json.
 //
 // It is the one place a command's result meets its JSON, so the commands and
 // the published structures cannot disagree.
@@ -17,7 +17,7 @@ type Meta struct {
 	MuxtVersion string
 }
 
-// Encode writes v, one of the output/schema0 types, as a --format=json result
+// Encode writes v, one of the command/schema0 types, as a --format=json result
 // as encoding/json wrote one before muxt moved to encoding/json/v2, so a
 // script reading it sees no change: indented with tabs, map members sorted by
 // key, and <, >, &, U+2028 and U+2029 escaped. The result ends with a newline.

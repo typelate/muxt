@@ -5,11 +5,11 @@ import (
 	"go/types"
 	"testing"
 
+	"github.com/typelate/muxt/command/schema0"
 	"github.com/typelate/muxt/internal/astgen"
 	"github.com/typelate/muxt/internal/fake"
 	"github.com/typelate/muxt/internal/output"
 	"github.com/typelate/muxt/internal/source"
-	"github.com/typelate/muxt/output/schema0"
 )
 
 const typesSource = `package m

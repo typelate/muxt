@@ -3,7 +3,7 @@ package output
 import (
 	"go/token"
 
-	"github.com/typelate/muxt/output/schema0"
+	"github.com/typelate/muxt/command/schema0"
 )
 
 // Position is p as a schema0 position. The column counts bytes, as go/token

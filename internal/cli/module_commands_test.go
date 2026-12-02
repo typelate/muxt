@@ -10,10 +10,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/typelate/muxt/command/schema0"
 	"github.com/typelate/muxt/internal/analysis"
 	"github.com/typelate/muxt/internal/composite"
 	"github.com/typelate/muxt/internal/fakeserver"
-	"github.com/typelate/muxt/output/schema0"
 )
 
 func TestAbsoluteDir(t *testing.T) {

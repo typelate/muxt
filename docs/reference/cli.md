@@ -54,7 +54,7 @@ Overrides:
 
 ### JSON output
 
-`--format json` prints one object: `schema`, `muxt_version`, and for `muxt`, `list-template-calls` and `list-template-callers` a `sets` array with one element for each templates variable of each package run. Every key, and every position and identifier in it, is in [JSON output](json-output.md); the structs that decode it are in the package `github.com/typelate/muxt/output/schema0`.
+`--format json` prints one object: `schema`, `muxt_version`, and for `muxt`, `list-template-calls` and `list-template-callers` a `sets` array with one element for each templates variable of each package run. Every key, and every position and identifier in it, is in [JSON output](json-output.md); the structs that decode it are in the package `github.com/typelate/muxt/command/schema0`.
 
 ### Keyed output
 

@@ -1,9 +1,9 @@
 package output
 
 import (
+	"github.com/typelate/muxt/command/schema0"
 	"github.com/typelate/muxt/internal/mutation"
 	"github.com/typelate/muxt/internal/source"
-	"github.com/typelate/muxt/output/schema0"
 )
 
 // Mutations is what muxt test-template-mutations prints with --format json.

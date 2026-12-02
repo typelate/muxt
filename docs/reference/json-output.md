@@ -1,6 +1,6 @@
 # JSON output
 
-`--format json` makes `muxt`, `list-template-calls`, `list-template-callers`, `explore-module` and `test-template-mutations` print one JSON object. Each is decoded by a struct of the package `github.com/typelate/muxt/output/schema0`; the sections below say which. `check` has no JSON form, and `muxt version` prints text.
+`--format json` makes `muxt`, `list-template-calls`, `list-template-callers`, `explore-module` and `test-template-mutations` print one JSON object. Each is decoded by a struct of the package `github.com/typelate/muxt/command/schema0`; the sections below say which. `check` has no JSON form, and `muxt version` prints text.
 
 A run that fails prints nothing to stdout, the message to stderr, and exits `1`, with either format.
 

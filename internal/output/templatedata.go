@@ -3,8 +3,8 @@ package output
 import (
 	"go/types"
 
+	"github.com/typelate/muxt/command/schema0"
 	"github.com/typelate/muxt/internal/source"
-	"github.com/typelate/muxt/output/schema0"
 )
 
 // TemplateData is the receiver and the result types of t when t is the

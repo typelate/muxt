@@ -48,7 +48,7 @@ func TestReferencePage(t *testing.T) {
 		return
 	}
 	if text != want {
-		t.Errorf("%s does not match output/schema0/schema0.go; rewrite it with: go test ./output/schema0 -run TestReferencePage -update", referencePath)
+		t.Errorf("%s does not match command/schema0/schema0.go; rewrite it with: go test ./command/schema0 -run TestReferencePage -update", referencePath)
 	}
 }
 

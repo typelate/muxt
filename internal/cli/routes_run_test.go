@@ -14,10 +14,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/typelate/muxt/command/schema0"
 	"github.com/typelate/muxt/internal/analysis"
 	"github.com/typelate/muxt/internal/composite"
 	"github.com/typelate/muxt/internal/load"
-	"github.com/typelate/muxt/output/schema0"
 )
 
 // routesJobsOf runs commandLine in wd with a runner that records the jobs

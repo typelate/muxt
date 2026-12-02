@@ -12,9 +12,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/typelate/muxt/command/schema0"
 	"github.com/typelate/muxt/internal/composite"
 	"github.com/typelate/muxt/internal/output"
-	"github.com/typelate/muxt/output/schema0"
 )
 
 // jsonContract states what every command's --format json output promises its

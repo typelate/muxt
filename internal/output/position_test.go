@@ -4,8 +4,8 @@ import (
 	"go/token"
 	"testing"
 
+	"github.com/typelate/muxt/command/schema0"
 	"github.com/typelate/muxt/internal/output"
-	"github.com/typelate/muxt/output/schema0"
 )
 
 func TestPosition(t *testing.T) {

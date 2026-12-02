@@ -3,9 +3,9 @@ package output
 import (
 	"go/types"
 
+	"github.com/typelate/muxt/command/schema0"
 	"github.com/typelate/muxt/internal/analysis"
 	"github.com/typelate/muxt/internal/source"
-	"github.com/typelate/muxt/output/schema0"
 )
 
 // ReferenceSet is the references of one templates variable of one package run,

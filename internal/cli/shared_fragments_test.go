@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/typelate/muxt/output/schema0"
+	"github.com/typelate/muxt/command/schema0"
 )
 
 // fragmentsModule writes the module example.com/m with a fragments package that

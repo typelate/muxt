@@ -74,7 +74,7 @@ func checkFormat(cmd *cobra.Command) error {
 }
 
 // writeText writes result as text. A command writes its --format json result
-// with writeJSON, the output/schema0 value it built, and never gets here.
+// with writeJSON, the command/schema0 value it built, and never gets here.
 func writeText(cmd *cobra.Command, w io.Writer, result io.WriterTo) error {
 	format, err := cmd.Flags().GetString("format")
 	if err != nil {
@@ -89,7 +89,7 @@ func writeText(cmd *cobra.Command, w io.Writer, result io.WriterTo) error {
 	}
 }
 
-// writeJSON writes v, one of the output/schema0 types, as the command's whole
+// writeJSON writes v, one of the command/schema0 types, as the command's whole
 // --format json output.
 func writeJSON(cmd *cobra.Command, v any) error {
 	buf, err := output.Encode(v)

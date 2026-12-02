@@ -5,9 +5,9 @@ import (
 	"go/types"
 	"testing"
 
+	"github.com/typelate/muxt/command/schema0"
 	"github.com/typelate/muxt/internal/output"
 	"github.com/typelate/muxt/internal/source"
-	"github.com/typelate/muxt/output/schema0"
 )
 
 // TestIdentifierPosition states which declarations have a position: one in

@@ -3,8 +3,8 @@ package output
 import (
 	"go/types"
 
+	"github.com/typelate/muxt/command/schema0"
 	"github.com/typelate/muxt/internal/source"
-	"github.com/typelate/muxt/output/schema0"
 )
 
 // Identifier is the identifier of obj and where it is declared. A builtin such

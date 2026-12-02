@@ -1,9 +1,9 @@
 package output
 
 import (
+	"github.com/typelate/muxt/command/schema0"
 	"github.com/typelate/muxt/internal/analysis"
 	"github.com/typelate/muxt/internal/source"
-	"github.com/typelate/muxt/output/schema0"
 )
 
 // RouteSet is the routes of one templates variable of one package run, which

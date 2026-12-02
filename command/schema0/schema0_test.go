@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/typelate/muxt/output/schema0"
+	"github.com/typelate/muxt/command/schema0"
 )
 
 func parseSource(t *testing.T) *ast.File {

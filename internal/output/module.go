@@ -5,8 +5,8 @@ import (
 	"go/token"
 	"strings"
 
+	"github.com/typelate/muxt/command/schema0"
 	"github.com/typelate/muxt/internal/analysis"
-	"github.com/typelate/muxt/output/schema0"
 )
 
 // Module is what muxt explore-module prints with --format json.

@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/typelate/muxt/command/schema0"
 	"github.com/typelate/muxt/internal/source"
-	"github.com/typelate/muxt/output/schema0"
 )
 
 // NewType is t as text, with each mention of a named type in it and where that
