@@ -103,7 +103,7 @@ func routesRunner(loadPackages packageLoader, version func() (string, bool)) fun
 					if keyed {
 						listing.key = job.Name()
 					}
-					if err := writeResult(cmd, cmd.OutOrStdout(), listing); err != nil {
+					if err := writeText(cmd, cmd.OutOrStdout(), listing); err != nil {
 						return false, err
 					}
 				}

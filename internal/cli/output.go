@@ -58,7 +58,7 @@ func printMultiLineError(cmd *cobra.Command, err error) bool {
 	return true
 }
 
-// checkFormat rejects a --format writeResult cannot write, so a command
+// checkFormat rejects a --format a command cannot write, so a command
 // refuses it before loading anything rather than after its work is done.
 func checkFormat(cmd *cobra.Command) error {
 	format, err := cmd.Flags().GetString("format")
@@ -73,19 +73,14 @@ func checkFormat(cmd *cobra.Command) error {
 	}
 }
 
-func writeResult(cmd *cobra.Command, w io.Writer, result io.WriterTo) error {
+// writeText writes result as text. A command writes its --format json result
+// with writeJSON, the output/schema1 value it built, and never gets here.
+func writeText(cmd *cobra.Command, w io.Writer, result io.WriterTo) error {
 	format, err := cmd.Flags().GetString("format")
 	if err != nil {
 		return err
 	}
 	switch format {
-	case "json":
-		buf, err := output.Encode(result)
-		if err != nil {
-			return err
-		}
-		_, err = w.Write(buf)
-		return err
 	case "text":
 		_, err := result.WriteTo(w)
 		return err

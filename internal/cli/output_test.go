@@ -89,7 +89,7 @@ func TestCheckFailure(t *testing.T) {
 	})
 }
 
-func TestWriteResultFormats(t *testing.T) {
+func TestWriteTextFormats(t *testing.T) {
 	newCmd := func(format string) *cobra.Command {
 		cmd := &cobra.Command{}
 		if format != "" {
@@ -104,19 +104,18 @@ func TestWriteResultFormats(t *testing.T) {
 		wantErr string
 	}{
 		{name: "text", format: "text", want: "hello"},
-		{name: "json", format: "json", want: "\"hello\"\n"},
 		{name: "unknown", format: "yaml", wantErr: "unknown format: yaml"},
 		{name: "no format flag", wantErr: "flag accessed but not defined: format"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var buf bytes.Buffer
-			err := writeResult(newCmd(tt.format), &buf, textResult("hello"))
+			err := writeText(newCmd(tt.format), &buf, textResult("hello"))
 			if tt.wantErr != "" {
-				require.EqualError(t, err, tt.wantErr, "writeResult()")
+				require.EqualError(t, err, tt.wantErr, "writeText()")
 				return
 			}
-			require.NoError(t, err, "writeResult()")
-			require.Equal(t, tt.want, buf.String(), "writeResult()")
+			require.NoError(t, err, "writeText()")
+			require.Equal(t, tt.want, buf.String(), "writeText()")
 		})
 	}
 }

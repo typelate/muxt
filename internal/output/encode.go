@@ -9,7 +9,6 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
-	"go/types"
 )
 
 // Meta is what every output states about the run that wrote it.
@@ -18,12 +17,13 @@ type Meta struct {
 	MuxtVersion string
 }
 
-// Encode writes v as a --format=json result as encoding/json wrote it before
-// muxt moved to encoding/json/v2, so a script reading it sees no change: map
-// members sorted by key, a nil list or map as null, <, >, &, U+2028 and U+2029
-// escaped, and a go/types named type -- which has no exported fields -- as an
-// empty object, or null when there is none. encoding/json/v2 refuses to write
-// such a type at all. The result ends with a newline.
+// Encode writes v, one of the output/schema1 types, as a --format=json result
+// as encoding/json wrote one before muxt moved to encoding/json/v2, so a
+// script reading it sees no change: indented with tabs, map members sorted by
+// key, and <, >, &, U+2028 and U+2029 escaped. The result ends with a newline.
+//
+// A list a type holds is never nil unless its member is omitted when zero, so
+// there is no null to write.
 func Encode(v any) ([]byte, error) {
 	buf, err := json.Marshal(v, encoding())
 	if err != nil {
@@ -38,13 +38,7 @@ func encoding() json.Options {
 	return json.JoinOptions(
 		jsontext.WithIndent("\t"),
 		json.Deterministic(true),
-		json.FormatNilSliceAsNull(true),
-		json.FormatNilMapAsNull(true),
 		jsontext.EscapeForHTML(true),
 		jsontext.EscapeForJS(true),
-		json.WithMarshalers(json.MarshalToFunc(func(enc *jsontext.Encoder, _ *types.Named) error {
-			// Called only for a non-nil pointer; nil is written as null.
-			return enc.WriteValue(jsontext.Value("{}"))
-		})),
 	)
 }

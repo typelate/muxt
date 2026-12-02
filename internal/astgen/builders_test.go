@@ -1,7 +1,6 @@
 package astgen_test
 
 import (
-	"encoding/json/v2"
 	"go/ast"
 	"go/token"
 	"go/types"
@@ -245,12 +244,5 @@ func TestTypeFormatter(t *testing.T) {
 	t.Run("GenDecl lists imports sorted by path and omits an alias equal to the last path element", func(t *testing.T) {
 		want := "import (\n\tother1 \"example.com/other\"\n\tthird3 \"example.com/third\"\n\t\"example.com/x/other\"\n)"
 		assert.Equal(t, want, astgen.Format(collectedFormatter().GenDecl()), "GenDecl")
-	})
-
-	t.Run("JSON marshals the path to name map with deterministic key order", func(t *testing.T) {
-		encoded, err := json.Marshal(collectedFormatter(), json.Deterministic(true))
-		require.NoError(t, err)
-		want := `{"example.com/other":"other1","example.com/third":"third3","example.com/x/other":"other"}`
-		assert.Equal(t, want, string(encoded), "json.Marshal(TypeFormatter)")
 	})
 }

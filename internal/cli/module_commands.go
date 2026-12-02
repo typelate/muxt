@@ -60,7 +60,7 @@ func exploreModuleCommand(workingDirectory *string, getEnv func(string) string, 
 			if asJSON {
 				return writeJSON(cmd, output.Module(metaFor(version), result))
 			}
-			return writeResult(cmd, cmd.OutOrStdout(), result)
+			return writeText(cmd, cmd.OutOrStdout(), result)
 		},
 	}
 

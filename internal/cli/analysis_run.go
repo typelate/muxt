@@ -168,7 +168,7 @@ func runListing(cmd *cobra.Command, loadPackages packageLoader, runs []packageRu
 			if keyed {
 				text = keyedText{key: job.Name(), result: text}
 			}
-			return false, writeResult(cmd, cmd.OutOrStdout(), text)
+			return false, writeText(cmd, cmd.OutOrStdout(), text)
 		},
 	})
 	if err != nil {

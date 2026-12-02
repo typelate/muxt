@@ -61,7 +61,7 @@ func templateMutationsRunner(version func() (string, bool)) func(*cobra.Command,
 		if asJSON {
 			err = writeJSON(cmd, output.Mutations(metaFor(version), report))
 		} else {
-			err = writeResult(cmd, cmd.OutOrStdout(), report)
+			err = writeText(cmd, cmd.OutOrStdout(), report)
 		}
 		if err != nil {
 			return err

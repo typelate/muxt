@@ -73,16 +73,21 @@ func (v ReportValue) Any() any {
 	}
 }
 
-// MarshalJSON writes the value as the JSON of its kind.
-func (v ReportValue) MarshalJSON() ([]byte, error) {
+// Literal is the value as muxt.json writes it: the JSON text of its kind.
+func (v ReportValue) Literal() (string, error) {
+	var (
+		text []byte
+		err  error
+	)
 	switch v.kind {
 	case flagKind:
-		return json.Marshal(v.flag)
+		text, err = json.Marshal(v.flag)
 	case listKind:
-		return json.Marshal(v.list)
+		text, err = json.Marshal(v.list)
 	default:
-		return json.Marshal(v.text)
+		text, err = json.Marshal(v.text)
 	}
+	return string(text), err
 }
 
 // WriteTo writes the section as text: one heading per source, a line per
@@ -104,7 +109,7 @@ func (r ConfigurationReport) WriteTo(w io.Writer) (int64, error) {
 		}
 		fmt.Fprintf(&buf, "%s%s:\n", indent, group.Source)
 		for _, s := range group.Settings {
-			value, err := json.Marshal(s.Value)
+			value, err := s.Value.Literal()
 			if err != nil {
 				return 0, fmt.Errorf("writing %s: %w", s.Key, err)
 			}
