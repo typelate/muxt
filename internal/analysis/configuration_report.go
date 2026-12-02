@@ -74,7 +74,7 @@ func (v ReportValue) Any() any {
 }
 
 // Literal is the value as muxt.json writes it: the JSON text of its kind.
-func (v ReportValue) Literal() (string, error) {
+func (v ReportValue) Literal() string {
 	var (
 		text []byte
 		err  error
@@ -87,7 +87,12 @@ func (v ReportValue) Literal() (string, error) {
 	default:
 		text, err = json.Marshal(v.text)
 	}
-	return string(text), err
+	if err != nil {
+		// encoding/json fails on channels, functions and cycles, none of
+		// which a bool, a string or a list of strings can hold.
+		panic(fmt.Sprintf("encoding a report value of kind %d: %v", v.kind, err))
+	}
+	return string(text)
 }
 
 // WriteTo writes the section as text: one heading per source, a line per
@@ -109,11 +114,7 @@ func (r ConfigurationReport) WriteTo(w io.Writer) (int64, error) {
 		}
 		fmt.Fprintf(&buf, "%s%s:\n", indent, group.Source)
 		for _, s := range group.Settings {
-			value, err := s.Value.Literal()
-			if err != nil {
-				return 0, fmt.Errorf("writing %s: %w", s.Key, err)
-			}
-			fmt.Fprintf(&buf, "%s  %q: %s\n", indent, s.Key, value)
+			fmt.Fprintf(&buf, "%s  %q: %s\n", indent, s.Key, s.Value.Literal())
 		}
 	}
 	buf.WriteString("\n")
