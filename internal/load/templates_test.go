@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -81,6 +82,12 @@ func TestTemplates(t *testing.T) {
 		assert.Equal(t, "index.gohtml", filepath.Base(def.Define.Filename))
 		assert.Equal(t, len(`{{define "home"}}`), def.Define.End.Offset, "a span ends where its clause does")
 		assert.Equal(t, len(`{{define "home"}}Hello, {{upper .Name}}{{end}}`), def.End.End.Offset, "the end clause ends the definition")
+		key := strings.Index(templatesGo, `"upper"`)
+		require.NotEqual(t, -1, key)
+		assert.Equal(t, filepath.Join(dir, "main.go"), variable.FuncPositions["upper"].Filename)
+		assert.Equal(t, key, variable.FuncPositions["upper"].Offset, "a function is where its FuncMap key is written")
+		assert.Equal(t, strings.Count(templatesGo[:key], "\n")+1, variable.FuncPositions["upper"].Line)
+		assert.Equal(t, key-strings.LastIndex(templatesGo[:key], "\n"), variable.FuncPositions["upper"].Column)
 		assert.Contains(t, variable.Funcs, "upper", "Funcs holds the Funcs-registered functions")
 		assert.Len(t, variable.Funcs, 1, "Funcs holds only what Funcs registered")
 		assert.Contains(t, variable.Functions, "upper")

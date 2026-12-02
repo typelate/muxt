@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"go/ast"
+	"go/token"
 	"go/types"
 	"iter"
 	"slices"
@@ -116,13 +117,14 @@ func LoadTemplates(pkg *packages.Package, templatesVariable string, imports map[
 		return nil, err
 	}
 	result := &Templates{
-		overrides:   overrides,
-		pkg:         pkg,
-		variable:    variable,
-		templates:   ts,
-		functions:   merged,
-		collected:   collected,
-		definitions: newDefinitionSet(ordered),
+		overrides:     overrides,
+		pkg:           pkg,
+		variable:      variable,
+		templates:     ts,
+		functions:     merged,
+		collected:     collected,
+		funcPositions: meta.FuncPositions,
+		definitions:   newDefinitionSet(ordered),
 	}
 	result.definitions.adoptTrees(result)
 	return result, nil
@@ -132,13 +134,15 @@ func LoadTemplates(pkg *packages.Package, templatesVariable string, imports map[
 // together with the package it was loaded from so the ExecuteTemplate
 // calls made on that variable can be enumerated.
 type Templates struct {
-	pkg         *packages.Package
-	variable    types.Object
-	templates   *htt.Template[*types.Signature]
-	functions   Functions
-	collected   Functions
-	definitions definitionSet
-	overrides   []muxtsource.Override
+	pkg       *packages.Package
+	variable  types.Object
+	templates *htt.Template[*types.Signature]
+	functions Functions
+	collected Functions
+	// funcPositions holds the key of each collected function.
+	funcPositions map[string]token.Position
+	definitions   definitionSet
+	overrides     []muxtsource.Override
 }
 
 // Overrides are the names the chain defined in more than one place where one
@@ -164,6 +168,12 @@ func (t *Templates) Functions() Functions {
 // registered through Funcs calls, without the builtin defaults.
 func (t *Templates) CollectedFunctions() Functions {
 	return t.collected
+}
+
+// FuncPositions are where the FuncMap keys of the collected functions are
+// written, by function name.
+func (t *Templates) FuncPositions() map[string]token.Position {
+	return t.funcPositions
 }
 
 // FindTree returns the parse tree for the named template in the set.

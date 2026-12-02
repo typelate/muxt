@@ -47,7 +47,7 @@ var notAFunc = 42
 	fm := make(map[string]any)
 	funcTypes := make(TemplateFunctions)
 
-	err = evaluateFuncMap(Scope{Dir: ".", Types: pkg, Fset: fset}, call, fm, funcTypes)
+	err = evaluateFuncMap(Scope{Dir: ".", Types: pkg, Fset: fset}, call, fm, funcTypes, nil)
 	require.Error(t, err, "evaluateFuncMap should return an error for non-function FuncMap values")
 	require.Contains(t, err.Error(), "not a function type")
 }

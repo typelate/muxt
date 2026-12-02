@@ -59,13 +59,14 @@ func readVariable(pkg *packages.Package, name string, imports map[string]source.
 		return source.Variable{}, err
 	}
 	variable := source.Variable{
-		Name:        name,
-		Set:         ts,
-		Text:        isText(lt),
-		Functions:   lt.Functions(),
-		Funcs:       lt.CollectedFunctions(),
-		Definitions: make(map[string]source.Definition),
-		Overrides:   lt.Overrides(),
+		Name:          name,
+		Set:           ts,
+		Text:          isText(lt),
+		Functions:     lt.Functions(),
+		Funcs:         lt.CollectedFunctions(),
+		FuncPositions: lt.FuncPositions(),
+		Definitions:   make(map[string]source.Definition),
+		Overrides:     lt.Overrides(),
 	}
 	for _, t := range ts.Templates() {
 		d, ok := lt.FindDefinition(t.Name())

@@ -28,6 +28,11 @@ type TemplateMetadata struct {
 	EmbedFilePaths []string
 	ParseCalls     []*ast.BasicLit
 	Sources        []ParsedText
+
+	// FuncPositions are where the FuncMap keys read by Funcs calls are
+	// written, by function name. A name registered twice has the position
+	// of the later key, the one whose function the chain keeps.
+	FuncPositions map[string]token.Position
 }
 
 // ParsedText records the source one Parse or ParseFS call consumed, in
@@ -131,7 +136,7 @@ func EvaluateTemplateSelector(scope Scope, chain Chain, expression ast.Expr, fun
 				t, err := chain.Templates.Parse(sl)
 				return chain.next(t, err)
 			case "Funcs", "Functions":
-				if err := evaluateFuncMap(scope, call, fm, funcs); err != nil {
+				if err := evaluateFuncMap(scope, call, fm, funcs, meta); err != nil {
 					return chain.fail(err)
 				}
 				sigs := make(map[string]*types.Signature)
@@ -260,7 +265,7 @@ func EvaluateTemplateSelector(scope Scope, chain Chain, expression ast.Expr, fun
 			}
 			return upChain.next(t, nil)
 		case "Funcs", "Functions":
-			if err := evaluateFuncMap(scope, call, fm, funcs); err != nil {
+			if err := evaluateFuncMap(scope, call, fm, funcs, meta); err != nil {
 				return upChain.fail(err)
 			}
 			sigs := make(map[string]*types.Signature)
@@ -531,7 +536,9 @@ func unsupportedFunctionHint(name string) string {
 	return ""
 }
 
-func evaluateFuncMap(scope Scope, call *ast.CallExpr, fm map[string]any, funcTypesMap TemplateFunctions) error {
+// evaluateFuncMap reads the FuncMap literal a Funcs call registers into fm and
+// funcTypesMap. When meta is not nil it records where each key is written.
+func evaluateFuncMap(scope Scope, call *ast.CallExpr, fm map[string]any, funcTypesMap TemplateFunctions, meta *TemplateMetadata) error {
 	workingDirectory, typesInfo, pkg, fileSet, files := scope.Dir, scope.Info, scope.Types, scope.Fset, scope.Files
 	if len(call.Args) != 1 {
 		return wrapWithFilename(workingDirectory, fileSet, call.Lparen, fmt.Errorf("expected exactly 1 template.FuncMap composite literal argument"))
@@ -588,6 +595,12 @@ func evaluateFuncMap(scope Scope, call *ast.CallExpr, fm map[string]any, funcTyp
 			return wrapWithFilename(workingDirectory, fileSet, el.Value.Pos(), fmt.Errorf("FuncMap value %q is not a function type: %s", funcName, tv.Type))
 		}
 		funcTypesMap[funcName] = sig
+		if meta != nil {
+			if meta.FuncPositions == nil {
+				meta.FuncPositions = make(map[string]token.Position)
+			}
+			meta.FuncPositions[funcName] = fileSet.Position(el.Key.Pos())
+		}
 	}
 	return nil
 }
