@@ -170,8 +170,8 @@ func (t *Templates) CollectedFunctions() Functions {
 	return t.collected
 }
 
-// FuncPositions are where the FuncMap keys of the collected functions are
-// written, by function name.
+// FuncPositions are where the names in the FuncMap keys of the collected
+// functions begin, inside the keys' quotes, by function name.
 func (t *Templates) FuncPositions() map[string]token.Position {
 	return t.funcPositions
 }

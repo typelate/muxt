@@ -53,7 +53,8 @@ func routeSet(set RouteSet) schema1.RouteSet {
 	}
 	variable := variableNamed(set.Package, routes.Variable)
 	// A function map holds no declaration of its own: a template function is
-	// declared where its FuncMap key is written, and a builtin has no place.
+	// declared where the name in its FuncMap key begins, and a builtin has no
+	// place.
 	for i, f := range routes.Functions {
 		function := schema1.Function{Identifier: schema1.Identifier{Name: f.Name}, Signature: NewType(set.Package, f.Type, nil)}
 		if pos, ok := variable.FuncPositions[f.Name]; ok {

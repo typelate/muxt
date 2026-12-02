@@ -78,8 +78,8 @@ type Variable struct {
 	// variable's construction chain.
 	Funcs map[string]*types.Signature
 
-	// FuncPositions are where the FuncMap keys that registered Funcs are
-	// written, by function name. A function a Funcs call registered has
+	// FuncPositions are where the names in the FuncMap keys that registered
+	// Funcs begin, inside the keys' quotes, by function name. A function a Funcs call registered has
 	// one; a builtin has none.
 	FuncPositions map[string]token.Position
 

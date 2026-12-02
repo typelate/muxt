@@ -84,8 +84,9 @@ func TestTemplates(t *testing.T) {
 		assert.Equal(t, len(`{{define "home"}}Hello, {{upper .Name}}{{end}}`), def.End.End.Offset, "the end clause ends the definition")
 		key := strings.Index(templatesGo, `"upper"`)
 		require.NotEqual(t, -1, key)
+		key++ // the name begins inside the key's quotes
 		assert.Equal(t, filepath.Join(dir, "main.go"), variable.FuncPositions["upper"].Filename)
-		assert.Equal(t, key, variable.FuncPositions["upper"].Offset, "a function is where its FuncMap key is written")
+		assert.Equal(t, key, variable.FuncPositions["upper"].Offset, "a function is where the name in its FuncMap key begins")
 		assert.Equal(t, strings.Count(templatesGo[:key], "\n")+1, variable.FuncPositions["upper"].Line)
 		assert.Equal(t, key-strings.LastIndex(templatesGo[:key], "\n"), variable.FuncPositions["upper"].Column)
 		assert.Contains(t, variable.Funcs, "upper", "Funcs holds the Funcs-registered functions")

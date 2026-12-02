@@ -29,8 +29,8 @@ type TemplateMetadata struct {
 	ParseCalls     []*ast.BasicLit
 	Sources        []ParsedText
 
-	// FuncPositions are where the FuncMap keys read by Funcs calls are
-	// written, by function name. A name registered twice has the position
+	// FuncPositions are where the names in the FuncMap keys read by Funcs
+	// calls begin, inside the keys' quotes, by function name. A name registered twice has the position
 	// of the later key, the one whose function the chain keeps.
 	FuncPositions map[string]token.Position
 }
@@ -599,7 +599,9 @@ func evaluateFuncMap(scope Scope, call *ast.CallExpr, fm map[string]any, funcTyp
 			if meta.FuncPositions == nil {
 				meta.FuncPositions = make(map[string]token.Position)
 			}
-			meta.FuncPositions[funcName] = fileSet.Position(el.Key.Pos())
+			// The key is a string literal, and both of its quote forms open
+			// with one byte: the name begins at the byte after it.
+			meta.FuncPositions[funcName] = fileSet.Position(el.Key.Pos() + 1)
 		}
 	}
 	return nil
