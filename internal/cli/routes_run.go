@@ -90,15 +90,20 @@ func routesRunner(loadPackages packageLoader, version func() (string, bool)) fun
 					printMultiLineError(cmd, err)
 					return false, err
 				}
-				for n, result := range results {
-					if sets.enabled {
+				if sets.collect(func() []output.RouteSet {
+					collected := make([]output.RouteSet, 0, len(results))
+					for _, result := range results {
 						set := output.RouteSet{Dir: job.Dir, Package: pkg, Routes: result, Configuration: jobs[i].Report}
 						if keyed {
 							set.Key, set.Entry = job.Key, job.Where()
 						}
-						sets.collect(set)
-						continue
+						collected = append(collected, set)
 					}
+					return collected
+				}) {
+					return false, nil
+				}
+				for n, result := range results {
 					listing := routesText{Routes: result, configuration: jobs[i].Report, printConfiguration: n == 0}
 					if keyed {
 						listing.key = job.Name()

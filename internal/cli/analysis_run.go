@@ -154,14 +154,17 @@ func runListing(cmd *cobra.Command, loadPackages packageLoader, runs []packageRu
 				}
 				return false, namedFailure(job, keyed, err)
 			}
-			if sets.enabled {
+			if sets.collect(func() []output.ReferenceSet {
+				var collected []output.ReferenceSet
 				for _, variable := range listed.variables {
 					set := output.ReferenceSet{Dir: job.Dir, Package: pkg, Variable: variable.Name, Templates: variable.Templates}
 					if keyed {
 						set.Key, set.Entry = job.Key, job.Where()
 					}
-					sets.collect(set)
+					collected = append(collected, set)
 				}
+				return collected
+			}) {
 				return false, nil
 			}
 			text := listed.text

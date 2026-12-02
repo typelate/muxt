@@ -135,10 +135,15 @@ func newJSONSets[T any](cmd *cobra.Command) (*jsonSets[T], error) {
 	return &jsonSets[T]{enabled: enabled}, nil
 }
 
-// collect keeps set for write. A caller collects only when enabled, since in
-// text it writes the set at once.
-func (c *jsonSets[T]) collect(set T) {
-	c.sets = append(c.sets, set)
+// collect keeps what build makes for write and reports whether it did. In text
+// it does neither, and build is not called, so a caller that gets false writes
+// the package as text at once.
+func (c *jsonSets[T]) collect(build func() []T) bool {
+	if !c.enabled {
+		return false
+	}
+	c.sets = append(c.sets, build()...)
+	return true
 }
 
 // write writes the sets, as the object encode makes of them, when the run is
