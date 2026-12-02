@@ -272,8 +272,13 @@ func typeDisplay(t types.Type) string {
 	if t == nil {
 		return "<nil>"
 	}
-	return types.TypeString(t, func(p *types.Package) string { return p.Name() })
+	return types.TypeString(t, DisplayQualifier)
 }
+
+// DisplayQualifier writes a package as its name, the qualifier of the types a
+// report prints. A caller that writes the same types differently, such as the
+// JSON output with each named type's position, passes it to say the same text.
+func DisplayQualifier(p *types.Package) string { return p.Name() }
 
 // complexity is the cyclomatic complexity of a template: one, plus one
 // for every point the rendering can take a different path.

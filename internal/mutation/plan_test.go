@@ -155,7 +155,7 @@ func TestSelectorReportsTrims(t *testing.T) {
 		})
 		require.Len(t, chosen.trimmed, 1)
 		at := token.Position{Filename: "page.go", Line: 1, Column: 1}
-		want := TrimmedTemplate{CallSite: "page.go:1:1", CallPosition: at, Template: "row", DataType: "string", FirstSeenAt: "page.go:1:1", FirstSeen: at}
+		want := TrimmedTemplate{CallSite: "page.go:1:1", CallPosition: at, Template: "row", DataType: "string", Dot: str, FirstSeenAt: "page.go:1:1", FirstSeen: at}
 		assert.Equal(t, want, chosen.trimmed[0])
 	})
 
@@ -635,6 +635,32 @@ func Render(w io.Writer, on bool) error {
 	return templates.ExecuteTemplate(w, "own", on)
 }
 `
+
+// TestReportKeepsTheTypeOfDot states that a report holds the type of dot of
+// each group and template as a type, beside the text the report prints, and
+// the package the type was checked in.
+func TestReportKeepsTheTypeOfDot(t *testing.T) {
+	dir := t.TempDir()
+	in, err := inputFrom(dir, loadtest.Package(t, dir, "example.com/server", map[string]string{
+		"go.mod":      goMod,
+		"template.go": sharedChainGo,
+	}), []string{"templates"})
+	require.NoError(t, err)
+	p, err := planFrom(Configuration{TemplatesVariables: []string{"templates"}, Seed: 1, SeedSet: true}, in, nil, "")
+	require.NoError(t, err)
+
+	report := p.report()
+
+	require.NotEmpty(t, report.Groups)
+	group := report.Groups[0]
+	require.NotNil(t, group.Dot, "the group's type of dot")
+	assert.Equal(t, group.DataType, typeDisplay(group.Dot), "the type is the text")
+	require.NotEmpty(t, group.Templates)
+	require.NotNil(t, group.Templates[0].Dot, "the template's type of dot")
+	assert.Equal(t, group.Templates[0].DataType, typeDisplay(group.Templates[0].Dot))
+	require.NotNil(t, report.Package.Types, "the package the types belong to")
+	assert.Equal(t, "example.com/server", report.Package.Types.Path())
+}
 
 // TestPlanMutatesOnlyTemplatesTheVariableOwns states that no mutant is
 // planned for a template defined in another package's files, which that

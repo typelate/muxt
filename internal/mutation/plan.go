@@ -24,6 +24,9 @@ import (
 // Enumerating is fast and running is slow, so the plan is also what a dry
 // run reports and what the estimate is built from.
 type plan struct {
+	// pkg is the package the planned types belong to.
+	pkg source.Package
+
 	mutants    []mutant
 	groups     []Group
 	trimmed    []TrimmedTemplate
@@ -108,6 +111,7 @@ func (p *plan) report() *Report {
 		note = "nothing to mutate: the selected templates hold no dynamic or control flow actions"
 	}
 	return &Report{
+		Package:    p.pkg,
 		Note:       note,
 		Templates:  p.templates,
 		Complexity: p.complexity,
@@ -183,6 +187,7 @@ func (s selector) choose(scopes []scope, trims []trim) selection {
 				File:         sc.src.path,
 				AbsoluteFile: sc.src.file,
 				DataType:     typeDisplay(sc.dataType),
+				Dot:          sc.dataType,
 			})
 			continue
 		}
@@ -214,6 +219,9 @@ func (s selector) choose(scopes []scope, trims []trim) selection {
 			continue
 		}
 		reported[entry] = struct{}{}
+		// The type is not part of what makes a report the same, its text is:
+		// two spellings of one type are one thing to say.
+		entry.Dot = t.dataType
 		chosen.trimmed = append(chosen.trimmed, entry)
 	}
 	return chosen
@@ -305,6 +313,7 @@ func (p *plan) skipUnreached() {
 // is none, and diffError why that revision could not be read.
 func planFrom(config Configuration, in input, before revision, diffError string) (*plan, error) {
 	p := &plan{
+		pkg:       in.pkg,
 		seed:      config.Seed,
 		draw:      newValues(config.Seed),
 		maxCases:  config.maxCases(),
@@ -398,6 +407,7 @@ func (p *plan) add(lt *checked, sc scope, workingDirectory string) {
 		File:         sc.src.path,
 		AbsoluteFile: sc.src.file,
 		DataType:     typeDisplay(sc.dataType),
+		Dot:          sc.dataType,
 		Via:          sc.via,
 		Complexity:   complexity(sc.tree.Root),
 	}
@@ -473,6 +483,7 @@ func (p *plan) add(lt *checked, sc scope, workingDirectory string) {
 		CallPosition: sc.call.Position,
 		Entry:        sc.call.Template,
 		DataType:     typeDisplay(sc.call.DataType),
+		Dot:          sc.call.DataType,
 		Templates:    []TemplateReport{report},
 	})
 }

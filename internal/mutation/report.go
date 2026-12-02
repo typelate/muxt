@@ -4,8 +4,11 @@ import (
 	"bufio"
 	"fmt"
 	"go/token"
+	"go/types"
 	"io"
 	"strconv"
+
+	"github.com/typelate/muxt/internal/source"
 )
 
 // Status is the verdict on one mutant.
@@ -91,6 +94,7 @@ type TemplateReport struct {
 	File         string
 	AbsoluteFile string
 	DataType     string
+	Dot          types.Type
 	Via          bool
 	Complexity   int
 	Results      []Result
@@ -105,6 +109,7 @@ type Group struct {
 	CallPosition token.Position
 	Entry        string
 	DataType     string
+	Dot          types.Type
 	Templates    []TemplateReport
 }
 
@@ -118,6 +123,7 @@ type TrimmedTemplate struct {
 	CallPosition token.Position
 	Template     string
 	DataType     string
+	Dot          types.Type
 	FirstSeenAt  string
 	FirstSeen    token.Position
 }
@@ -130,6 +136,7 @@ type UnchangedTemplate struct {
 	File         string
 	AbsoluteFile string
 	DataType     string
+	Dot          types.Type
 }
 
 // UnreachedMutant is a mutant no test reaches: the coverage pre-pass saw
@@ -166,6 +173,10 @@ type BaselineResult struct {
 // Report is the outcome of a whole mutation run. Its --format json form is
 // schema1.Mutations, built by internal/output.
 type Report struct {
+	// Package is the package the report's types, Dot of each group and
+	// template, belong to; the JSON output reads their declarations from it.
+	Package source.Package
+
 	Baseline   BaselineResult
 	DryRun     bool
 	Seed       uint64

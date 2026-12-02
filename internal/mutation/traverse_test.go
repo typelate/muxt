@@ -197,7 +197,8 @@ func TestNewPlanTrimsOnlyRepeats(t *testing.T) {
 			trimmed := slices.Clone(p.trimmed)
 			for i := range trimmed {
 				assert.True(t, trimmed[i].CallPosition.IsValid() && trimmed[i].FirstSeen.IsValid(), "positions of %s", trimmed[i].Template)
-				trimmed[i].CallPosition, trimmed[i].FirstSeen = token.Position{}, token.Position{}
+				assert.NotNil(t, trimmed[i].Dot, "the type of dot of %s", trimmed[i].Template)
+				trimmed[i].CallPosition, trimmed[i].FirstSeen, trimmed[i].Dot = token.Position{}, token.Position{}, nil
 			}
 			assert.Equal(t, tt.trimmed, trimmed, "trimmed")
 		})
