@@ -13,10 +13,11 @@ import (
 // go/types does not know it: an object with no package has no package, and one
 // with no valid position has no position.
 //
-// pkg is the package the output describes, the one muxt parsed. Only its
-// declarations have a position: go/types reads every other package from
-// export data, whose importer makes positions up (a $GOROOT-relative file,
-// column 1, an offset that counts lines).
+// Only a declaration in a package muxt type checked from source has a
+// position: the described package, and the others loaded from source beside it,
+// such as the package of the receiver type. go/types reads every other package
+// from export data, whose importer makes positions up (a $GOROOT-relative
+// file, column 1, an offset that counts lines).
 func Identifier(pkg source.Package, obj types.Object) schema1.Identifier {
 	id := schema1.Identifier{Name: obj.Name()}
 	if tn, ok := obj.(*types.TypeName); ok {
@@ -29,7 +30,7 @@ func Identifier(pkg source.Package, obj types.Object) schema1.Identifier {
 	} else {
 		return id
 	}
-	if obj.Pkg() == pkg.Types && obj.Pos().IsValid() {
+	if pkg.Parsed(obj.Pkg()) && obj.Pos().IsValid() {
 		pos := Position(pkg.Fset.Position(obj.Pos()))
 		id.Position = &pos
 	}

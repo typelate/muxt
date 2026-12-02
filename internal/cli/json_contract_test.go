@@ -314,6 +314,68 @@ func main() {}
 	assert.Equal(t, schema1.Identifier{Name: "Context", Package: "context"}, method.Signature.Names[0].Identifier, "context.Context has a package and no position")
 }
 
+// TestJSONContractReceiverInAnotherPackage states that a receiver declared in
+// another package of the module has the position of its declaration there, as
+// do its methods and a type of that package in a signature: muxt type checks
+// that package from source too. A standard library type has none.
+func TestJSONContractReceiverInAnotherPackage(t *testing.T) {
+	if testing.Short() {
+		t.Skip("loads packages with the go command")
+	}
+	dir := t.TempDir()
+	writeTestFile(t, dir, "go.mod", "module example.com/rich\n\ngo 1.24\n")
+	require.NoError(t, os.Mkdir(filepath.Join(dir, "domain"), 0o755))
+	writeTestFile(t, filepath.Join(dir, "domain"), "domain.go", `package domain
+
+import (
+	"context"
+	"net/http"
+)
+
+type Server struct{}
+
+type Page struct{ Title string }
+
+func (s Server) Home(ctx context.Context, r *http.Request) Page { return Page{} }
+`)
+	writeTestFile(t, dir, "template.go", `package main
+
+import (
+	"embed"
+	"html/template"
+)
+
+//go:embed *.gohtml
+var source embed.FS
+
+var templates = template.Must(template.ParseFS(source, "*.gohtml"))
+
+func main() {}
+`)
+	writeTestFile(t, dir, "home.gohtml", `{{define "GET / Home(ctx, request)"}}<h1>{{.Result.Title}}</h1>{{end}}`+"\n")
+
+	stdout, _, err := execute(t, dir, "--use-receiver-type=Server", "--use-receiver-type-package=example.com/rich/domain", "--format", "json")
+	require.NoError(t, err, "muxt --format json")
+
+	got := jsonContract[schema1.Routes](t, stdout)
+	require.Len(t, got.Sets, 1, "sets")
+	set := got.Sets[0]
+	file := filepath.Join(dir, "domain", "domain.go")
+	require.NotNil(t, set.Receiver, "receiver")
+	assert.Equal(t, schema1.Identifier{Name: "Server", Package: "example.com/rich/domain"}, withoutPosition(*set.Receiver), "receiver")
+	requireDeclaredAt(t, file, "Server struct", set.Receiver.Position, "receiver position")
+	require.Len(t, set.ReceiverMethods, 1, "receiver_methods")
+	method := set.ReceiverMethods[0]
+	requireDeclaredAt(t, file, "Home(ctx", method.Position, "Home position")
+	assert.Equal(t, "func(ctx context.Context, r *net/http.Request) example.com/rich/domain.Page", method.Signature.Text, "signature text")
+	require.Len(t, method.Signature.Names, 3, "signature names: context.Context, http.Request and domain.Page")
+	assert.Equal(t, schema1.Identifier{Name: "Context", Package: "context"}, method.Signature.Names[0].Identifier, "context.Context has a package and no position")
+	assert.Equal(t, schema1.Identifier{Name: "Request", Package: "net/http"}, method.Signature.Names[1].Identifier, "http.Request has a package and no position")
+	page := method.Signature.Names[2].Identifier
+	assert.Equal(t, schema1.Identifier{Name: "Page", Package: "example.com/rich/domain"}, withoutPosition(page), "domain.Page")
+	requireDeclaredAt(t, file, "Page struct", page.Position, "domain.Page position")
+}
+
 func TestJSONContract(t *testing.T) {
 	for _, command := range []string{"list-template-calls", "list-template-callers"} {
 		t.Run(command, func(t *testing.T) {

@@ -11,18 +11,21 @@ import (
 )
 
 // TestIdentifierPosition states which declarations have a position: one in
-// the package the output describes, which muxt parsed, and none in a package
-// go/types read from export data, whose importer makes positions up (a
+// a package muxt type checked from source, the described one or another loaded
+// beside it, and none in a package go/types read from export data, whose importer makes positions up (a
 // $GOROOT-relative file, column 1, an offset that counts lines).
 func TestIdentifierPosition(t *testing.T) {
 	fset := token.NewFileSet()
 	parsed := fset.AddFile("/src/m/m.go", -1, 100)
 	parsed.SetLines([]int{0, 20})
+	other := fset.AddFile("/src/domain/domain.go", -1, 100)
+	other.SetLines([]int{0, 20})
 	imported := fset.AddFile("$GOROOT/src/context/context.go", -1, 100)
 
 	described := types.NewPackage("example.com/m", "m")
 	context := types.NewPackage("context", "context")
-	pkg := source.Package{Fset: fset, Types: described}
+	domain := types.NewPackage("example.com/domain", "domain")
+	pkg := source.Package{Fset: fset, Types: described, FromSource: []*types.Package{domain}}
 
 	for _, tt := range []struct {
 		name string
@@ -33,6 +36,11 @@ func TestIdentifierPosition(t *testing.T) {
 			name: "a type of the described package",
 			obj:  types.NewTypeName(parsed.Pos(25), described, "Server", nil),
 			want: schema1.Identifier{Name: "Server", Package: "example.com/m", Position: &schema1.Position{File: "/src/m/m.go", Line: 2, Column: 6, Offset: 25}},
+		},
+		{
+			name: "a type of another package type checked from source",
+			obj:  types.NewTypeName(other.Pos(25), domain, "Page", nil),
+			want: schema1.Identifier{Name: "Page", Package: "example.com/domain", Position: &schema1.Position{File: "/src/domain/domain.go", Line: 2, Column: 6, Offset: 25}},
 		},
 		{
 			name: "a type read from export data",
