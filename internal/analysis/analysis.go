@@ -75,8 +75,13 @@ type TemplateReference struct {
 // NamedReferences is the references of one template, with the imports its
 // data types need in the text.
 type NamedReferences struct {
-	Name       string
-	Imports    *astgen.TypeFormatter
+	Name string
+	// Imports is Formatter when the data types need an import, and nil
+	// otherwise: the text prints the imports only then.
+	Imports *astgen.TypeFormatter
+	// Formatter named the packages in each reference's Data. A type written
+	// with its Qualifier has the names Data has.
+	Formatter  *astgen.TypeFormatter
 	References []TemplateReference
 }
 
@@ -142,6 +147,7 @@ func NewNamedReferences(pkgPath, name string, refs []TemplateReference) NamedRef
 
 	nr := NamedReferences{
 		Name:       name,
+		Formatter:  im,
 		References: refs,
 	}
 	if len(im.Imports) != 0 {
