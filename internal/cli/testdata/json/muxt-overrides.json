@@ -26,13 +26,19 @@
 						"file": "$DIR/workspace/page.gohtml",
 						"line": 1,
 						"column": 11,
-						"offset": 10
+						"offset": 10,
+						"end_line": 1,
+						"end_column": 26,
+						"end_offset": 25
 					},
 					"template": {
 						"file": "$DIR/workspace/page.gohtml",
 						"line": 1,
 						"column": 1,
-						"offset": 0
+						"offset": 0,
+						"end_line": 1,
+						"end_column": 82,
+						"end_offset": 81
 					}
 				}
 			],

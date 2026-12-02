@@ -77,13 +77,27 @@ func variableNamed(pkg source.Package, name string) source.Variable {
 
 // route is the route of the template called name. A template whose source is
 // unknown has no position.
+//
+// Position is the name without its quotes. Template runs from the define
+// clause to the clause that closes it; a template with no define clause is
+// the text its Define span covers.
 func route(variable source.Variable, name string) schema1.Route {
 	out := schema1.Route{Name: name}
-	if pos, ok := variable.NamePosition(name); ok {
-		out.Position = Position(pos)
+	def, ok := variable.Definitions[name]
+	if !ok {
+		return out
 	}
-	if def, ok := variable.Definitions[name]; ok {
-		out.Template = Position(def.Define.Position)
+	if start, ok := variable.NamePosition(name); ok {
+		// The closing quote is one byte on the line the literal ends on.
+		end := def.TemplateName.End
+		end.Column--
+		end.Offset--
+		out.Position = Span(start, end)
+	}
+	if def.End.IsValid() {
+		out.Template = Span(def.Define.Position, def.End.End)
+	} else {
+		out.Template = Span(def.Define.Position, def.Define.End)
 	}
 	return out
 }

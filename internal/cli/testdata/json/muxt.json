@@ -57,13 +57,19 @@
 						"file": "$DIR/old.gohtml",
 						"line": 1,
 						"column": 11,
-						"offset": 10
+						"offset": 10,
+						"end_line": 1,
+						"end_column": 23,
+						"end_offset": 22
 					},
 					"template": {
 						"file": "$DIR/old.gohtml",
 						"line": 1,
 						"column": 1,
-						"offset": 0
+						"offset": 0,
+						"end_line": 1,
+						"end_column": 55,
+						"end_offset": 54
 					}
 				}
 			],

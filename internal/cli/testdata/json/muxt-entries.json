@@ -59,13 +59,19 @@
 						"file": "$DIR/workspace/page.gohtml",
 						"line": 1,
 						"column": 11,
-						"offset": 10
+						"offset": 10,
+						"end_line": 1,
+						"end_column": 33,
+						"end_offset": 32
 					},
 					"template": {
 						"file": "$DIR/workspace/page.gohtml",
 						"line": 1,
 						"column": 1,
-						"offset": 0
+						"offset": 0,
+						"end_line": 1,
+						"end_column": 55,
+						"end_offset": 54
 					}
 				}
 			],
@@ -230,13 +236,19 @@
 						"file": "$DIR/page.gohtml",
 						"line": 1,
 						"column": 11,
-						"offset": 10
+						"offset": 10,
+						"end_line": 1,
+						"end_column": 31,
+						"end_offset": 30
 					},
 					"template": {
 						"file": "$DIR/page.gohtml",
 						"line": 1,
 						"column": 1,
-						"offset": 0
+						"offset": 0,
+						"end_line": 1,
+						"end_column": 53,
+						"end_offset": 52
 					}
 				}
 			],
