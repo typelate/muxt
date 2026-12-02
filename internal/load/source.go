@@ -36,6 +36,7 @@ func Package(dir string, pl []*packages.Package, variables []string) (source.Pac
 			result.FromSource = append(result.FromSource, loaded.Types)
 		}
 	}
+	result.GoFiles = goFiles(pl)
 	imports, err := embedPackages(pkg)
 	if err != nil {
 		return source.Package{}, err
@@ -48,6 +49,27 @@ func Package(dir string, pl []*packages.Package, variables []string) (source.Pac
 		result.Variables = append(result.Variables, variable)
 	}
 	return result, nil
+}
+
+// goFiles lists the Go files of every package reachable from pl through
+// imports, by import path. The go command reports them for dependencies too,
+// so reading them costs no type checking.
+func goFiles(pl []*packages.Package) map[string][]string {
+	files := make(map[string][]string)
+	var visit func(p *packages.Package)
+	visit = func(p *packages.Package) {
+		if _, seen := files[p.PkgPath]; seen {
+			return
+		}
+		files[p.PkgPath] = p.GoFiles
+		for _, imported := range p.Imports {
+			visit(imported)
+		}
+	}
+	for _, p := range pl {
+		visit(p)
+	}
+	return files
 }
 
 // readVariable evaluates the templates variable name in pkg: its template set,

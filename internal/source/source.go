@@ -43,6 +43,13 @@ type Package struct {
 	// declarations. Types is always one of them.
 	FromSource []*types.Package
 
+	// GoFiles are the absolute names of the Go files that make up each
+	// package of the loaded graph, by import path: the described package, the
+	// ones type checked from source beside it, and the ones go/types read from
+	// export data. It is how a declaration is found in a package whose objects
+	// have no real position. A package the load did not reach has no entry.
+	GoFiles map[string][]string
+
 	// Variables are the templates variables that were asked for, in the
 	// order they were named.
 	Variables []Variable
