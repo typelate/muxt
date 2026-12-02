@@ -162,6 +162,10 @@ type Override struct {
 type Span struct {
 	token.Position
 	Length int
+
+	// End is the position of the byte after the run, so a clause written on
+	// several lines ends on its last line.
+	End token.Position
 }
 
 // Call is one templatesVariable.ExecuteTemplate(w, name, data) call.

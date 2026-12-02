@@ -32,6 +32,10 @@ type Span struct {
 	// Length is the range's size in bytes, measured in the file named by
 	// Position.
 	Length int
+
+	// End is the position of the byte after the range, which is on a later
+	// line than Position when the range crosses a newline.
+	End token.Position
 }
 
 // String renders the span as file:line:column+length, or "-" when the
@@ -515,7 +519,11 @@ func (s source) span(t textSpan) Span {
 	if !ok {
 		return Span{}
 	}
-	return Span{Position: s.file.Position(s.file.Pos(start)), Length: end - start}
+	return Span{
+		Position: s.file.Position(s.file.Pos(start)),
+		Length:   end - start,
+		End:      s.file.Position(s.file.Pos(end)),
+	}
 }
 
 // offset translates a byte offset in the template text to one in the

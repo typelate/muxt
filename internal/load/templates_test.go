@@ -79,6 +79,8 @@ func TestTemplates(t *testing.T) {
 		require.True(t, ok, "definitions resolve for file-parsed templates")
 		require.True(t, def.Define.IsValid())
 		assert.Equal(t, "index.gohtml", filepath.Base(def.Define.Filename))
+		assert.Equal(t, len(`{{define "home"}}`), def.Define.End.Offset, "a span ends where its clause does")
+		assert.Equal(t, len(`{{define "home"}}Hello, {{upper .Name}}{{end}}`), def.End.End.Offset, "the end clause ends the definition")
 		assert.Contains(t, variable.Funcs, "upper", "Funcs holds the Funcs-registered functions")
 		assert.Len(t, variable.Funcs, 1, "Funcs holds only what Funcs registered")
 		assert.Contains(t, variable.Functions, "upper")

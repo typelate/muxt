@@ -55,6 +55,34 @@ func TestSpanString(t *testing.T) {
 	}
 }
 
+// TestDefinitionSpanEnds states where each span ends, as the position of the
+// byte after it, for a clause that is written on two lines.
+func TestDefinitionSpanEnds(t *testing.T) {
+	text := "{{define\n\"a\"}}x\n{{end}}"
+	var def Definition
+	for _, d := range definitionsIn("a.gohtml", "a.gohtml", text, lex.NewOptions()) {
+		if d.Name == "a" {
+			def = d
+		}
+	}
+	for _, tt := range []struct {
+		name string
+		span Span
+		want string
+	}{
+		{name: "define clause", span: def.Define, want: "2:6@14"},
+		{name: "name literal", span: def.TemplateName, want: "2:4@12"},
+		{name: "end clause", span: def.End, want: "3:8@23"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got := fmt.Sprintf("%d:%d@%d", tt.span.End.Line, tt.span.End.Column, tt.span.End.Offset)
+			if got != tt.want {
+				t.Errorf("%s span of %q ends at %s, want %s", tt.name, text, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestDefinitionsIn(t *testing.T) {
 	for _, tt := range []struct {
 		name     string
