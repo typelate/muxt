@@ -16,7 +16,7 @@ func TestNewReferences(t *testing.T) {
 			Name:     name,
 			Kind:     ParseTemplateNode,
 			Position: token.Position{Filename: "a.gohtml", Offset: offset},
-			data:     types.Typ[types.String],
+			DataType: types.Typ[types.String],
 		}
 	}
 	refs := func() map[string][]TemplateReference {
@@ -61,8 +61,8 @@ func TestNewReferences(t *testing.T) {
 
 func TestNewNamedReferencesOrdersKindsAtOnePosition(t *testing.T) {
 	pos := token.Position{Filename: "a.gohtml", Offset: 4}
-	parse := TemplateReference{Name: "x", Kind: ParseTemplateNode, Position: pos, data: types.Typ[types.Int]}
-	execute := TemplateReference{Name: "x", Kind: ExecuteTemplateNode, Position: pos, data: types.Typ[types.Int]}
+	parse := TemplateReference{Name: "x", Kind: ParseTemplateNode, Position: pos, DataType: types.Typ[types.Int]}
+	execute := TemplateReference{Name: "x", Kind: ExecuteTemplateNode, Position: pos, DataType: types.Typ[types.Int]}
 	for _, in := range [][]TemplateReference{{parse, execute}, {execute, parse}} {
 		var kinds []TemplateReferenceKind
 		for _, ref := range NewNamedReferences("example.com/p", "x", in).References {
@@ -81,16 +81,16 @@ func TestNewNamedReferences(t *testing.T) {
 		want int
 	}{
 		{name: "identical references collapse", refs: []TemplateReference{
-			{Name: "x", Kind: ParseTemplateNode, Position: pos, data: tp},
-			{Name: "x", Kind: ParseTemplateNode, Position: pos, data: tp},
+			{Name: "x", Kind: ParseTemplateNode, Position: pos, DataType: tp},
+			{Name: "x", Kind: ParseTemplateNode, Position: pos, DataType: tp},
 		}, want: 1},
 		{name: "a different kind at the same position stays", refs: []TemplateReference{
-			{Name: "x", Kind: ParseTemplateNode, Position: pos, data: tp},
-			{Name: "x", Kind: ExecuteTemplateNode, Position: pos, data: tp},
+			{Name: "x", Kind: ParseTemplateNode, Position: pos, DataType: tp},
+			{Name: "x", Kind: ExecuteTemplateNode, Position: pos, DataType: tp},
 		}, want: 2},
 		{name: "a different type at the same position stays", refs: []TemplateReference{
-			{Name: "x", Kind: ParseTemplateNode, Position: pos, data: tp},
-			{Name: "x", Kind: ParseTemplateNode, Position: pos, data: types.Typ[types.String]},
+			{Name: "x", Kind: ParseTemplateNode, Position: pos, DataType: tp},
+			{Name: "x", Kind: ParseTemplateNode, Position: pos, DataType: types.Typ[types.String]},
 		}, want: 2},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

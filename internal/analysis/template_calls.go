@@ -61,7 +61,7 @@ func templateCalls(config TemplateCallsConfiguration, pkg source.Package, lt sou
 			Name:     node.Name,
 			Kind:     ParseTemplateNode,
 			Position: check.ParseNodePosition(tree, node),
-			data:     data,
+			DataType: data,
 		})
 	}
 

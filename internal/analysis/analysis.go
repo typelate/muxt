@@ -63,11 +63,12 @@ func (k TemplateReferenceKind) String() string {
 // TemplateReference is one place a template is named: a {{template}} action
 // or an ExecuteTemplate call. Data is the type the template is given as the
 // text prints it, empty when the checker did not reach the reference.
+// DataType is that type, nil in the same case.
 type TemplateReference struct {
 	Name     string
 	Kind     TemplateReferenceKind
 	Position token.Position
-	data     types.Type
+	DataType types.Type
 	Data     string
 }
 
@@ -111,8 +112,8 @@ func NewNamedReferences(pkgPath, name string, refs []TemplateReference) NamedRef
 	im := astgen.NewTypeFormatter(pkgPath)
 	for i, ref := range refs {
 		// A call in code the type checker skipped has no data type.
-		if ref.data != nil {
-			refs[i].Data = types.TypeString(ref.data, im.Qualifier)
+		if ref.DataType != nil {
+			refs[i].Data = types.TypeString(ref.DataType, im.Qualifier)
 		}
 	}
 

@@ -61,7 +61,7 @@ func templateCallers(config TemplateCallersConfiguration, pkg source.Package, lt
 			Position: pos,
 			Kind:     ParseTemplateNode,
 			Name:     tree.Name,
-			data:     data,
+			DataType: data,
 		})
 	}
 
@@ -70,7 +70,7 @@ func templateCallers(config TemplateCallersConfiguration, pkg source.Package, lt
 			Position: c.Position,
 			Kind:     ExecuteTemplateNode,
 			Name:     c.Template,
-			data:     c.Data,
+			DataType: c.Data,
 		})
 		executeTemplateTree(global, lt.Set, c.Template, c.Data)
 	}
