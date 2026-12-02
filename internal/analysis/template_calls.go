@@ -22,8 +22,16 @@ type TemplateCallsConfiguration struct {
 	FilterTemplates []*regexp.Regexp
 }
 
+// TemplateCalls is what the templates of each templates variable call. It
+// keeps the variables apart, so a set is the references of one variable; the
+// text lists every variable's templates in one list, as Templates returns them.
 type TemplateCalls struct {
-	Templates []NamedReferences
+	Variables []VariableReferences
+}
+
+// Templates is every variable's templates, in the order of the variables.
+func (result *TemplateCalls) Templates() []NamedReferences {
+	return flattenReferences(result.Variables)
 }
 
 func (result *TemplateCalls) WriteTo(w io.Writer) (int64, error) {
@@ -39,7 +47,7 @@ func (result *TemplateCalls) WriteTo(w io.Writer) (int64, error) {
 func NewTemplateCalls(config TemplateCallsConfiguration, pkg source.Package) (*TemplateCalls, error) {
 	combined := &TemplateCalls{}
 	for _, lt := range pkg.Variables {
-		combined.Templates = append(combined.Templates, templateCalls(config, pkg, lt)...)
+		combined.Variables = append(combined.Variables, VariableReferences{Name: lt.Name, Templates: templateCalls(config, pkg, lt)})
 	}
 	return combined, nil
 }

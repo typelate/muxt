@@ -9,6 +9,7 @@ import (
 
 	"github.com/typelate/muxt/internal/analysis"
 	"github.com/typelate/muxt/internal/load"
+	"github.com/typelate/muxt/internal/output"
 	"github.com/typelate/muxt/internal/source"
 )
 
@@ -82,50 +83,64 @@ func checkRunner(loadPackages packageLoader) func(*cobra.Command, []packageRun, 
 	}
 }
 
-// callersRunner lists the template callers of runs from one load.
-func callersRunner(loadPackages packageLoader) func(*cobra.Command, []packageRun, analysis.TemplateCallersConfiguration) error {
+// listing is what a listing command makes of one set's package: the text of
+// the whole package, and the references of each templates variable, which
+// --format json prints as a set apiece.
+type listing struct {
+	text      io.WriterTo
+	variables []analysis.VariableReferences
+}
+
+// callersRunner lists the template callers of runs from one load. version
+// is the muxt version a JSON output states.
+func callersRunner(loadPackages packageLoader, version func() (string, bool)) func(*cobra.Command, []packageRun, analysis.TemplateCallersConfiguration) error {
 	return func(cmd *cobra.Command, runs []packageRun, config analysis.TemplateCallersConfiguration) error {
-		return runListing(cmd, loadPackages, runs, func(pkg source.Package, key string) (io.WriterTo, error) {
+		list := func(pkg source.Package) (listing, error) {
 			result, err := analysis.NewTemplateCallers(config, pkg)
 			if err != nil {
-				return nil, err
+				return listing{}, err
 			}
-			return callersListing{TemplateCallers: result, Key: key}, nil
-		})
+			return listing{text: result, variables: result.Variables}, nil
+		}
+		encode := func(m output.Meta, sets []output.ReferenceSet) any {
+			callers := output.TemplateCallers(m, sets)
+			return &callers
+		}
+		return runListing(cmd, loadPackages, runs, metaFor(version), list, encode)
 	}
 }
 
-// callsRunner lists the template calls of runs from one load.
-func callsRunner(loadPackages packageLoader) func(*cobra.Command, []packageRun, analysis.TemplateCallsConfiguration) error {
+// callsRunner lists the template calls of runs from one load. version is the
+// muxt version a JSON output states.
+func callsRunner(loadPackages packageLoader, version func() (string, bool)) func(*cobra.Command, []packageRun, analysis.TemplateCallsConfiguration) error {
 	return func(cmd *cobra.Command, runs []packageRun, config analysis.TemplateCallsConfiguration) error {
-		return runListing(cmd, loadPackages, runs, func(pkg source.Package, key string) (io.WriterTo, error) {
+		list := func(pkg source.Package) (listing, error) {
 			result, err := analysis.NewTemplateCalls(config, pkg)
 			if err != nil {
-				return nil, err
+				return listing{}, err
 			}
-			return callsListing{TemplateCalls: result, Key: key}, nil
-		})
+			return listing{text: result, variables: result.Variables}, nil
+		}
+		encode := func(m output.Meta, sets []output.ReferenceSet) any {
+			calls := output.TemplateCalls(m, sets)
+			return &calls
+		}
+		return runListing(cmd, loadPackages, runs, metaFor(version), list, encode)
 	}
 }
 
-// runListing writes what list makes of each set's package. In a keyed run
-// each listing carries its set's key, and with --format json they are one
-// array, since several top-level values are not a document a JSON parser
-// reads.
-func runListing(cmd *cobra.Command, loadPackages packageLoader, runs []packageRun, list func(pkg source.Package, key string) (io.WriterTo, error)) error {
-	var (
-		asJSON, formatKnown bool
-		collected           []io.WriterTo
-	)
-	err := runJobs(cmd, loadPackages, runs, jobVisitor{
+// runListing writes what list makes of each set's package. In a keyed run each
+// text listing is headed by its set's name. With --format json the run is one
+// object: every templates variable of every set is a set of it, written once
+// every package has been listed, so a run that fails writes nothing.
+func runListing(cmd *cobra.Command, loadPackages packageLoader, runs []packageRun, meta output.Meta, list func(pkg source.Package) (listing, error), encode func(output.Meta, []output.ReferenceSet) any) error {
+	asJSON, err := isJSON(cmd)
+	if err != nil {
+		return err
+	}
+	var sets []output.ReferenceSet
+	err = runJobs(cmd, loadPackages, runs, jobVisitor{
 		Visit: func(_ int, job setRun, l *load.Loaded, keyed bool) (bool, error) {
-			if !formatKnown {
-				var err error
-				if asJSON, err = isJSON(cmd); err != nil {
-					return false, err
-				}
-				formatKnown = true
-			}
 			pkg, err := l.Package(job.Dir, job.Config.TemplatesVariables)
 			if err != nil {
 				if keyed {
@@ -133,53 +148,44 @@ func runListing(cmd *cobra.Command, loadPackages packageLoader, runs []packageRu
 				}
 				return false, namedFailure(job, keyed, err)
 			}
-			var key string
-			if keyed {
-				key = job.Name()
-			}
-			result, err := list(pkg, key)
+			listed, err := list(pkg)
 			if err != nil {
 				if keyed {
 					cmd.SilenceErrors = false
 				}
 				return false, namedFailure(job, keyed, err)
 			}
-			if asJSON && keyed {
-				collected = append(collected, result)
+			if asJSON {
+				for _, variable := range listed.variables {
+					set := output.ReferenceSet{Dir: job.Dir, Package: pkg, Variable: variable.Name, Templates: variable.Templates}
+					if keyed {
+						set.Key, set.Entry = job.Key, job.Where()
+					}
+					sets = append(sets, set)
+				}
 				return false, nil
 			}
-			return false, writeResult(cmd, cmd.OutOrStdout(), result)
+			text := listed.text
+			if keyed {
+				text = keyedText{key: job.Name(), result: text}
+			}
+			return false, writeResult(cmd, cmd.OutOrStdout(), text)
 		},
 	})
-	if err != nil {
+	if err != nil || !asJSON {
 		return err
 	}
-	if collected == nil {
-		return nil
-	}
-	return writeListings(cmd.OutOrStdout(), collected)
+	return writeJSON(cmd, encode(meta, sets))
 }
 
-// callsListing is one package's template calls, headed by its key in a keyed
-// run.
-type callsListing struct {
-	*analysis.TemplateCalls
-	Key string `json:",omitzero"`
+// keyedText is a listing's text, headed by its set's name in a keyed run.
+type keyedText struct {
+	key    string
+	result io.WriterTo
 }
 
-func (l callsListing) WriteTo(w io.Writer) (int64, error) {
-	return writeKeyed(w, l.Key, l.TemplateCalls)
-}
-
-// callersListing is one package's template callers, headed by its key in a
-// keyed run.
-type callersListing struct {
-	*analysis.TemplateCallers
-	Key string `json:",omitzero"`
-}
-
-func (l callersListing) WriteTo(w io.Writer) (int64, error) {
-	return writeKeyed(w, l.Key, l.TemplateCallers)
+func (k keyedText) WriteTo(w io.Writer) (int64, error) {
+	return writeKeyed(w, k.key, k.result)
 }
 
 // writeKeyed writes key on a line of its own, when there is one, then result.

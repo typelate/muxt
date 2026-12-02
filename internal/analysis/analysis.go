@@ -60,22 +60,38 @@ func (k TemplateReferenceKind) String() string {
 	}
 }
 
-func (k TemplateReferenceKind) MarshalText() (text []byte, err error) {
-	return []byte(k.String()), nil
-}
-
+// TemplateReference is one place a template is named: a {{template}} action
+// or an ExecuteTemplate call. Data is the type the template is given as the
+// text prints it, empty when the checker did not reach the reference.
 type TemplateReference struct {
 	Name     string
 	Kind     TemplateReferenceKind
 	Position token.Position
 	data     types.Type
-	Data     string `json:",omitempty"`
+	Data     string
 }
 
+// NamedReferences is the references of one template, with the imports its
+// data types need in the text.
 type NamedReferences struct {
 	Name       string
-	Imports    *astgen.TypeFormatter `json:",omitempty"`
+	Imports    *astgen.TypeFormatter
 	References []TemplateReference
+}
+
+// VariableReferences is the references of one templates variable.
+type VariableReferences struct {
+	// Name is the templates variable's name.
+	Name      string
+	Templates []NamedReferences
+}
+
+func flattenReferences(variables []VariableReferences) []NamedReferences {
+	var all []NamedReferences
+	for _, v := range variables {
+		all = append(all, v.Templates...)
+	}
+	return all
 }
 
 // newReferences lists refs by name in order, keeping the names that match one

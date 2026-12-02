@@ -3,6 +3,7 @@ package cli
 import (
 	stdjson "encoding/json"
 	"encoding/json/v2"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -66,7 +67,8 @@ func requireAbsolutePaths(t *testing.T, where string, node any) {
 // the directory of the fixture became $DIR, so a golden holds no machine path.
 func goldenJSON(t *testing.T, name, dir, stdout string) {
 	t.Helper()
-	for _, d := range []string{dir, resolvedDir(t, dir)} {
+	// The resolved directory first: on macOS it is /private plus the other.
+	for _, d := range []string{resolvedDir(t, dir), dir} {
 		stdout = strings.ReplaceAll(stdout, d, "$DIR")
 	}
 	checkGolden(t, filepath.Join("testdata", "json", name+".json"), stdout)
@@ -84,7 +86,115 @@ func contractModuleWithAsset(t *testing.T) string {
 	return wd
 }
 
+// listingContract is jsonContract for the output of command, list-template-calls
+// or list-template-callers, which have one shape under two types.
+func listingContract(t *testing.T, command, stdout string) schema1.TemplateCalls {
+	t.Helper()
+	if command == "list-template-callers" {
+		return schema1.TemplateCalls(jsonContract[schema1.TemplateCallers](t, stdout))
+	}
+	return jsonContract[schema1.TemplateCalls](t, stdout)
+}
+
+// twoVariableModule is a package with two templates variables, each with a
+// layout of its own and a template of the same name.
+func twoVariableModule(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	writeTestFile(t, dir, "go.mod", "module example.com/server\n\ngo 1.24\n")
+	writeTestFile(t, dir, "template.go", `package server
+
+import (
+	"embed"
+	"html/template"
+	"io"
+)
+
+//go:embed admin/*.gohtml
+var adminFS embed.FS
+
+//go:embed public/*.gohtml
+var publicFS embed.FS
+
+var adminTemplates = template.Must(template.ParseFS(adminFS, "admin/*.gohtml"))
+var publicTemplates = template.Must(template.ParseFS(publicFS, "public/*.gohtml"))
+
+type T struct{}
+
+func init() {
+	_ = adminTemplates.ExecuteTemplate(io.Discard, "admin-layout", T{})
+	_ = publicTemplates.ExecuteTemplate(io.Discard, "public-layout", T{})
+}
+`)
+	for _, name := range []string{"admin", "public"} {
+		require.NoError(t, os.Mkdir(filepath.Join(dir, name), 0o755))
+		writeTestFile(t, filepath.Join(dir, name), "layout.gohtml", `{{define "`+name+`-layout"}}{{template "header" .}}{{end}}
+{{define "header"}}<header>`+name+`</header>{{end}}
+`)
+	}
+	return dir
+}
+
 func TestJSONContract(t *testing.T) {
+	for _, command := range []string{"list-template-calls", "list-template-callers"} {
+		t.Run(command, func(t *testing.T) {
+			if testing.Short() {
+				t.Skip("loads packages with the go command")
+			}
+			wd := newModule(t)
+
+			stdout, _, err := execute(t, wd, command, "--format", "json")
+			require.NoError(t, err, "%s --format json", command)
+
+			got := listingContract(t, command, stdout)
+			assert.Equal(t, schema1.Version, got.Schema, "schema")
+			assert.NotEmpty(t, got.MuxtVersion, "muxt_version")
+			require.Len(t, got.Sets, 1, "a run over one package has one set")
+			set := got.Sets[0]
+			assert.Empty(t, set.Key, "key of a run that read no muxt.json")
+			assert.Empty(t, set.Entry, "entry of a run that read no muxt.json")
+			assert.Equal(t, schema1.Package{Path: "example.com", Dir: wd}, set.Package, "package")
+			assert.Equal(t, "templates", set.TemplatesVariable.Name, "templates_variable")
+			require.NotEmpty(t, set.Templates, "templates")
+			for _, templates := range set.Templates {
+				for _, ref := range templates.References {
+					assert.Positive(t, ref.Position.Line, "%s reference %s line", templates.Name, ref.Name)
+					assert.Positive(t, ref.Position.Column, "%s reference %s column", templates.Name, ref.Name)
+				}
+			}
+			goldenJSON(t, command, wd, stdout)
+		})
+		t.Run(command+" over several entries", func(t *testing.T) {
+			if testing.Short() {
+				t.Skip("loads packages with the go command")
+			}
+			dir := generatedEntryModule(t, map[string]string{".": "Root", "workspace": "Space"}, map[string][]string{".": {"workspace"}})
+
+			stdout, _, err := execute(t, dir, command, "--format", "json")
+			require.NoError(t, err, "%s --format json", command)
+
+			got := listingContract(t, command, stdout)
+			require.Len(t, got.Sets, 2, "a set per entry")
+			assert.Equal(t, []string{testModule + "/workspace", testModule}, []string{got.Sets[0].Key, got.Sets[1].Key}, "keys")
+			assert.Equal(t, []string{`packages["example.com/m/workspace"][0]`, `packages["example.com/m"][0]`}, []string{got.Sets[0].Entry, got.Sets[1].Entry}, "entries")
+			goldenJSON(t, command+"-entries", dir, stdout)
+		})
+		t.Run(command+" over two templates variables", func(t *testing.T) {
+			if testing.Short() {
+				t.Skip("loads packages with the go command")
+			}
+			wd := twoVariableModule(t)
+
+			stdout, _, err := execute(t, wd, command, "--use-templates-variable=adminTemplates", "--use-templates-variable=publicTemplates", "--format", "json")
+			require.NoError(t, err, "%s --format json", command)
+
+			got := listingContract(t, command, stdout)
+			require.Len(t, got.Sets, 2, "a set per templates variable")
+			assert.Equal(t, []string{"adminTemplates", "publicTemplates"}, []string{got.Sets[0].TemplatesVariable.Name, got.Sets[1].TemplatesVariable.Name}, "templates variables")
+			goldenJSON(t, command+"-two-variables", wd, stdout)
+		})
+	}
+
 	t.Run("explore-module", func(t *testing.T) {
 		wd := contractModuleWithAsset(t)
 

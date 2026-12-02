@@ -1,0 +1,70 @@
+{
+	"schema": 1,
+	"muxt_version": "(devel)",
+	"sets": [
+		{
+			"key": "example.com/m/workspace",
+			"entry": "packages[\"example.com/m/workspace\"][0]",
+			"package": {
+				"path": "example.com/m/workspace",
+				"dir": "$DIR/workspace"
+			},
+			"templates_variable": {
+				"name": "templates",
+				"package": "example.com/m/workspace"
+			},
+			"templates": [
+				{
+					"name": "GET /Space SpacePage()",
+					"references": [
+						{
+							"name": "GET /Space SpacePage()",
+							"kind": "execute_template",
+							"position": {
+								"file": "$DIR/workspace/template_routes.go",
+								"line": 38,
+								"column": 13,
+								"offset": 886
+							},
+							"data": {
+								"text": "*TemplateData[RoutesReceiver, any]"
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"key": "example.com/m",
+			"entry": "packages[\"example.com/m\"][0]",
+			"package": {
+				"path": "example.com/m",
+				"dir": "$DIR"
+			},
+			"templates_variable": {
+				"name": "templates",
+				"package": "example.com/m"
+			},
+			"templates": [
+				{
+					"name": "GET /Root RootPage()",
+					"references": [
+						{
+							"name": "GET /Root RootPage()",
+							"kind": "execute_template",
+							"position": {
+								"file": "$DIR/template_routes.go",
+								"line": 38,
+								"column": 13,
+								"offset": 877
+							},
+							"data": {
+								"text": "*TemplateData[RoutesReceiver, any]"
+							}
+						}
+					]
+				}
+			]
+		}
+	]
+}

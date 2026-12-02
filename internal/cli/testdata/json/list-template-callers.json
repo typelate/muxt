@@ -1,0 +1,54 @@
+{
+	"schema": 1,
+	"muxt_version": "(devel)",
+	"sets": [
+		{
+			"package": {
+				"path": "example.com",
+				"dir": "$DIR"
+			},
+			"templates_variable": {
+				"name": "templates",
+				"package": "example.com"
+			},
+			"templates": [
+				{
+					"name": "GET / Home()",
+					"references": [
+						{
+							"name": "GET / Home()",
+							"kind": "execute_template",
+							"position": {
+								"file": "$DIR/template.go",
+								"line": 18,
+								"column": 41,
+								"offset": 274
+							},
+							"data": {
+								"text": "untyped nil"
+							}
+						}
+					]
+				},
+				{
+					"name": "heading",
+					"references": [
+						{
+							"name": "GET / Home()",
+							"kind": "template",
+							"position": {
+								"file": "$DIR/old.gohtml",
+								"line": 1,
+								"column": 37,
+								"offset": 36
+							},
+							"data": {
+								"text": "untyped nil"
+							}
+						}
+					]
+				}
+			]
+		}
+	]
+}

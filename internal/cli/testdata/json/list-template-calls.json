@@ -1,0 +1,36 @@
+{
+	"schema": 1,
+	"muxt_version": "(devel)",
+	"sets": [
+		{
+			"package": {
+				"path": "example.com",
+				"dir": "$DIR"
+			},
+			"templates_variable": {
+				"name": "templates",
+				"package": "example.com"
+			},
+			"templates": [
+				{
+					"name": "GET / Home()",
+					"references": [
+						{
+							"name": "heading",
+							"kind": "template",
+							"position": {
+								"file": "$DIR/old.gohtml",
+								"line": 1,
+								"column": 37,
+								"offset": 36
+							},
+							"data": {
+								"text": "untyped nil"
+							}
+						}
+					]
+				}
+			]
+		}
+	]
+}

@@ -2,7 +2,6 @@ package cli
 
 import (
 	"bytes"
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -25,10 +24,11 @@ func analyzeWithLoader(t *testing.T, dir string, args ...string) (stdout, stderr
 		return load.InDirectories(root, dirs, patterns)
 	}
 	var out, errOut bytes.Buffer
-	err = commands(dir, args, func(string) string { return "" }, func() (string, bool) { return "v1.2.3", true }, strings.NewReader(""), &out, &errOut, runners{
+	version := func() (string, bool) { return "v1.2.3", true }
+	err = commands(dir, args, func(string) string { return "" }, version, strings.NewReader(""), &out, &errOut, runners{
 		check:   checkRunner(counting),
-		calls:   callsRunner(counting),
-		callers: callersRunner(counting),
+		calls:   callsRunner(counting, version),
+		callers: callersRunner(counting, version),
 	})
 	return out.String(), errOut.String(), loads, err
 }
@@ -116,24 +116,24 @@ func TestCallsListsEveryMuxtJSONEntryUnderItsKey(t *testing.T) {
 			stdout, _, _, err := analyzeWithLoader(t, dir, command, "--format", "json")
 
 			require.NoError(t, err, "muxt %s --format json", command)
-			var several []struct{ Key string }
-			require.NoError(t, json.Unmarshal([]byte(stdout), &several), "output:\n%s", stdout)
+			several := listingContract(t, command, stdout).Sets
 			require.Len(t, several, 2, "output:\n%s", stdout)
 			assert.Equal(t, []string{testModule + "/workspace", testModule}, []string{several[0].Key, several[1].Key}, "keys")
 
 			stdout, _, _, err = analyzeWithLoader(t, filepath.Join(dir, "workspace"), command, "--format", "json")
 			require.NoError(t, err, "muxt %s --format json in workspace", command)
-			var one struct{ Key string }
-			require.NoError(t, json.Unmarshal([]byte(stdout), &one), "output:\n%s", stdout)
-			assert.Empty(t, one.Key, "key over one package")
+			one := listingContract(t, command, stdout).Sets
+			require.Len(t, one, 1, "output:\n%s", stdout)
+			assert.Empty(t, one[0].Key, "key over one package")
 		})
 	}
 }
 
 // TestOneMuxtJSONEntryIsKeyedAsTwoAre states that a flagless run in the
 // directory of a muxt.json with one entry prints the entry's key line in text
-// and writes the keyed array with --format json, as it does for two entries,
-// so a script reading the output does not change when an entry is added.
+// and writes one set with the key with --format json, as it does for two
+// entries, so a script reading the output does not change when an entry is
+// added.
 func TestOneMuxtJSONEntryIsKeyedAsTwoAre(t *testing.T) {
 	if testing.Short() {
 		t.Skip("loads packages with the go command")
@@ -152,10 +152,9 @@ func TestOneMuxtJSONEntryIsKeyedAsTwoAre(t *testing.T) {
 
 			stdout, _, _, err = analyzeWithLoader(t, dir, command, "--format", "json")
 			require.NoError(t, err, "muxt %s --format json", command)
-			var listings []struct{ Key string }
-			require.NoError(t, json.Unmarshal([]byte(stdout), &listings), "output:\n%s", stdout)
-			require.Len(t, listings, 1, "output:\n%s", stdout)
-			assert.Equal(t, testModule, listings[0].Key, "key")
+			sets := listingContract(t, command, stdout).Sets
+			require.Len(t, sets, 1, "output:\n%s", stdout)
+			assert.Equal(t, testModule, sets[0].Key, "key")
 		})
 	}
 }

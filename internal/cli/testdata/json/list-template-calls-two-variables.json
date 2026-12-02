@@ -1,0 +1,66 @@
+{
+	"schema": 1,
+	"muxt_version": "(devel)",
+	"sets": [
+		{
+			"package": {
+				"path": "example.com/server",
+				"dir": "$DIR"
+			},
+			"templates_variable": {
+				"name": "adminTemplates",
+				"package": "example.com/server"
+			},
+			"templates": [
+				{
+					"name": "admin-layout",
+					"references": [
+						{
+							"name": "header",
+							"kind": "template",
+							"position": {
+								"file": "$DIR/admin/layout.gohtml",
+								"line": 1,
+								"column": 37,
+								"offset": 36
+							},
+							"data": {
+								"text": "T"
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"package": {
+				"path": "example.com/server",
+				"dir": "$DIR"
+			},
+			"templates_variable": {
+				"name": "publicTemplates",
+				"package": "example.com/server"
+			},
+			"templates": [
+				{
+					"name": "public-layout",
+					"references": [
+						{
+							"name": "header",
+							"kind": "template",
+							"position": {
+								"file": "$DIR/public/layout.gohtml",
+								"line": 1,
+								"column": 38,
+								"offset": 37
+							},
+							"data": {
+								"text": "T"
+							}
+						}
+					]
+				}
+			]
+		}
+	]
+}
