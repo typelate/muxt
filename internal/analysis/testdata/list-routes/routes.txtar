@@ -24,6 +24,114 @@ type T struct{}
 
 func (T) Home() string                { return "" }
 func (*T) Save(form url.Values) error { return nil }
+-- want/stdout.json --
+{
+	"schema": 1,
+	"muxt_version": "(devel)",
+	"sets": [
+		{
+			"package": {
+				"path": "example.com/server",
+				"dir": "$DIR"
+			},
+			"templates_variable": {
+				"name": "templates",
+				"package": "example.com/server",
+				"position": {
+					"file": "$DIR/templates.go",
+					"line": 11,
+					"column": 5,
+					"offset": 106
+				}
+			},
+			"receiver": {
+				"name": "T",
+				"package": "example.com/server",
+				"position": {
+					"file": "$DIR/server.go",
+					"line": 5,
+					"column": 6,
+					"offset": 39
+				}
+			},
+			"receiver_methods": [
+				{
+					"name": "Home",
+					"package": "example.com/server",
+					"position": {
+						"file": "$DIR/server.go",
+						"line": 7,
+						"column": 10,
+						"offset": 60
+					},
+					"signature": {
+						"text": "func() string"
+					}
+				},
+				{
+					"name": "Save",
+					"package": "example.com/server",
+					"position": {
+						"file": "$DIR/server.go",
+						"line": 8,
+						"column": 11,
+						"offset": 113
+					},
+					"signature": {
+						"text": "func(form net/url.Values) error",
+						"names": [
+							{
+								"name": "Values",
+								"package": "net/url",
+								"start": 10,
+								"end": 24
+							},
+							{
+								"name": "error",
+								"start": 26,
+								"end": 31
+							}
+						]
+					}
+				}
+			],
+			"functions": [],
+			"routes": [
+				{
+					"name": "POST /save Save(form)",
+					"position": {
+						"file": "$DIR/index.gohtml",
+						"line": 2,
+						"column": 11,
+						"offset": 66
+					},
+					"template": {
+						"file": "$DIR/index.gohtml",
+						"line": 2,
+						"column": 1,
+						"offset": 56
+					}
+				},
+				{
+					"name": "GET /{$} Home()",
+					"position": {
+						"file": "$DIR/index.gohtml",
+						"line": 1,
+						"column": 11,
+						"offset": 10
+					},
+					"template": {
+						"file": "$DIR/index.gohtml",
+						"line": 1,
+						"column": 1,
+						"offset": 0
+					}
+				}
+			],
+			"configuration": []
+		}
+	]
+}
 -- want/stdout.txt --
 
 Receiver Type: example.com/server.T

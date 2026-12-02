@@ -32,6 +32,94 @@ func Render(w io.Writer, page Page) error {
 func RenderAlone(w io.Writer) error {
 	return templates.ExecuteTemplate(w, "alone", nil)
 }
+-- want/stdout.json --
+{
+	"schema": 1,
+	"muxt_version": "(devel)",
+	"sets": [
+		{
+			"package": {
+				"path": "example.com/server",
+				"dir": "$DIR"
+			},
+			"templates_variable": {
+				"name": "templates",
+				"package": "example.com/server",
+				"position": {
+					"file": "$DIR/templates.go",
+					"line": 11,
+					"column": 5,
+					"offset": 106
+				}
+			},
+			"templates": [
+				{
+					"name": "alone",
+					"references": [
+						{
+							"name": "header",
+							"kind": "template",
+							"position": {
+								"file": "$DIR/index.gohtml",
+								"line": 4,
+								"column": 30,
+								"offset": 210
+							},
+							"data": {
+								"text": "string"
+							}
+						}
+					]
+				},
+				{
+					"name": "page",
+					"references": [
+						{
+							"name": "header",
+							"kind": "template",
+							"position": {
+								"file": "$DIR/index.gohtml",
+								"line": 1,
+								"column": 29,
+								"offset": 28
+							},
+							"data": {
+								"text": "string"
+							}
+						},
+						{
+							"name": "item",
+							"kind": "template",
+							"position": {
+								"file": "$DIR/index.gohtml",
+								"line": 1,
+								"column": 73,
+								"offset": 72
+							},
+							"data": {
+								"text": "Item",
+								"names": [
+									{
+										"name": "Item",
+										"package": "example.com/server",
+										"position": {
+											"file": "$DIR/server.go",
+											"line": 10,
+											"column": 6,
+											"offset": 84
+										},
+										"start": 0,
+										"end": 4
+									}
+								]
+							}
+						}
+					]
+				}
+			]
+		}
+	]
+}
 -- want/stdout.txt --
 
 template "alone" calls:

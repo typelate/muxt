@@ -24,6 +24,8 @@ import (
 	"github.com/typelate/muxt/internal/load"
 	"github.com/typelate/muxt/internal/load/loadtest"
 	"github.com/typelate/muxt/internal/muxt"
+	"github.com/typelate/muxt/internal/output"
+	"github.com/typelate/muxt/internal/source"
 )
 
 var update = flag.Bool("update", false, "rewrite the want/ files of the snapshot archives in testdata")
@@ -195,8 +197,13 @@ func snapshot(t *testing.T, config any, archive *txtar.Archive) map[string]strin
 		}
 		var results []*analysis.Routes
 		results, runErr = analysis.NewRoutes(pkg, receiver)
+		var sets []output.RouteSet
 		for _, result := range results {
 			writeTo(t, &stdout, result)
+			sets = append(sets, output.RouteSet{Dir: dir, Package: pkg, Routes: result})
+		}
+		if runErr == nil {
+			got["stdout.json"] = encodeJSON(t, dir, output.Routes(snapshotMeta(), sets))
 		}
 	case analysis.TemplateCallersConfiguration:
 		pkg, err := load.Package(dir, pl, config.TemplatesVariables)
@@ -207,6 +214,9 @@ func snapshot(t *testing.T, config any, archive *txtar.Archive) map[string]strin
 		var result *analysis.TemplateCallers
 		if result, runErr = analysis.NewTemplateCallers(config, pkg); result != nil {
 			writeTo(t, &stdout, result)
+			if runErr == nil {
+				got["stdout.json"] = encodeJSON(t, dir, output.TemplateCallers(snapshotMeta(), referenceSets(dir, pkg, result.Variables)))
+			}
 		}
 	case analysis.TemplateCallsConfiguration:
 		pkg, err := load.Package(dir, pl, config.TemplatesVariables)
@@ -217,6 +227,9 @@ func snapshot(t *testing.T, config any, archive *txtar.Archive) map[string]strin
 		var result *analysis.TemplateCalls
 		if result, runErr = analysis.NewTemplateCalls(config, pkg); result != nil {
 			writeTo(t, &stdout, result)
+			if runErr == nil {
+				got["stdout.json"] = encodeJSON(t, dir, output.TemplateCalls(snapshotMeta(), referenceSets(dir, pkg, result.Variables)))
+			}
 		}
 	default:
 		require.Failf(t, "unsupported configuration", "no analysis runs with a %T", config)
@@ -232,6 +245,33 @@ func snapshot(t *testing.T, config any, archive *txtar.Archive) map[string]strin
 		got["error.txt"] = relative(text) + "\n"
 	}
 	return got
+}
+
+// snapshotMeta is the envelope of the JSON a snapshot writes, with the
+// version a binary built outside a module reports.
+func snapshotMeta() output.Meta { return output.Meta{MuxtVersion: "(devel)"} }
+
+// referenceSets is one set per templates variable, as a listing command
+// collects them, given the default template data type name.
+func referenceSets(dir string, pkg source.Package, variables []analysis.VariableReferences) []output.ReferenceSet {
+	sets := make([]output.ReferenceSet, len(variables))
+	for i, variable := range variables {
+		sets[i] = output.ReferenceSet{Dir: dir, Package: pkg, Variable: variable.Name, TemplateDataType: "TemplateData", Templates: variable.Templates}
+	}
+	return sets
+}
+
+// encodeJSON is v as the command prints it with --format json, with the
+// directory the package was written to replaced by $DIR, as the directory and
+// as its symbolic-link-free form, so a golden holds no machine path.
+func encodeJSON(t *testing.T, dir string, v any) string {
+	t.Helper()
+	data, err := output.Encode(v)
+	require.NoError(t, err)
+	text := strings.ReplaceAll(string(data), dir, "$DIR")
+	resolved, err := filepath.EvalSymlinks(dir)
+	require.NoError(t, err)
+	return strings.ReplaceAll(text, resolved, "$DIR")
 }
 
 func writeTo(t *testing.T, w io.Writer, result io.WriterTo) {
