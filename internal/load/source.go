@@ -28,6 +28,14 @@ func Package(dir string, pl []*packages.Package, variables []string) (source.Pac
 		Types: pkg.Types,
 		Files: pkg.Syntax,
 	}
+	for _, loaded := range pl {
+		// A package with no module is the standard library, loaded from
+		// source only because it is asked for beside the package; muxt
+		// reads it as the standard library, not as the user's code.
+		if loaded.Types != nil && len(loaded.Syntax) > 0 && loaded.Module != nil {
+			result.FromSource = append(result.FromSource, loaded.Types)
+		}
+	}
 	imports, err := embedPackages(pkg)
 	if err != nil {
 		return source.Package{}, err

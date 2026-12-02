@@ -17,6 +17,7 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
+	"slices"
 
 	"github.com/typelate/htt"
 	html "github.com/typelate/htt/template"
@@ -37,9 +38,22 @@ type Package struct {
 	// TemplateData type. It is empty for a Package built without syntax.
 	Files []*ast.File
 
+	// FromSource are the other packages that were type checked from their
+	// source in the same load, whose objects have the positions of their
+	// declarations. Types is always one of them.
+	FromSource []*types.Package
+
 	// Variables are the templates variables that were asked for, in the
 	// order they were named.
 	Variables []Variable
+}
+
+// Parsed reports whether pkg was type checked from source, so that the
+// position of an object it declares is where the object is written. A package
+// go/types read from export data is not: its importer makes positions up (a
+// $GOROOT-relative file, column 1, an offset that counts lines).
+func (p Package) Parsed(pkg *types.Package) bool {
+	return pkg != nil && (pkg == p.Types || slices.Contains(p.FromSource, pkg))
 }
 
 // Variable is one package-level templates variable.
