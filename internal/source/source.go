@@ -148,6 +148,10 @@ type Definition struct {
 	// Tree is the template's parse tree.
 	Tree *htt.Tree
 
+	// Text locates the offsets of Tree's nodes, which count bytes of the
+	// text the tree was parsed from, in the file that holds the text.
+	Text TextMap
+
 	// Package is the import path of the package whose embed.FS the
 	// template's file came from, empty for the package that declares the
 	// variable. A {{define}} inherits the file's package.
@@ -189,10 +193,76 @@ type Span struct {
 	End token.Position
 }
 
+// TextMap resolves byte offsets in template text to positions in the file the
+// text was read from.
+//
+// Template text read from a template file corresponds to that file byte for
+// byte. Template text written as a Go string literal does not: it begins
+// partway into the file and its escape sequences are wider in the source than
+// in the value, so offsets there are translated. The zero TextMap locates
+// nothing.
+type TextMap struct {
+	// File is the file holding the text, as the fileset that read it knows it.
+	File *token.File
+
+	// Base is the offset of the template text within File.
+	Base int
+
+	// Offsets maps each byte offset in the template text to its offset
+	// within the file, relative to Base. It is nil when the text and the
+	// file correspond byte for byte.
+	Offsets []int
+}
+
+// Span resolves the text from offset start to offset end, the offset of the
+// byte after the last. A range that cannot be located is the zero Span, which
+// is not valid.
+func (m TextMap) Span(start, end int) Span {
+	first, ok := m.offset(start)
+	if !ok {
+		return Span{}
+	}
+	last, ok := m.offset(end)
+	if !ok {
+		return Span{}
+	}
+	return Span{
+		Position: m.File.Position(m.File.Pos(first)),
+		Length:   last - first,
+		End:      m.File.Position(m.File.Pos(last)),
+	}
+}
+
+// offset translates a byte offset in the template text to one in the file. The
+// offset one past the end of the text is valid, so that a range can address the
+// end of a template.
+func (m TextMap) offset(text int) (int, bool) {
+	switch {
+	case m.File == nil, text < 0:
+		return 0, false
+	case m.Offsets == nil:
+		if text > m.File.Size() {
+			return 0, false
+		}
+		return m.Base + text, true
+	case text >= len(m.Offsets):
+		return 0, false
+	default:
+		return m.Base + m.Offsets[text], true
+	}
+}
+
 // Call is one templatesVariable.ExecuteTemplate(w, name, data) call.
 type Call struct {
 	// Position is where the call is written.
 	Position token.Position
+
+	// End is the position of the byte after the call's closing parenthesis.
+	End token.Position
+
+	// Name spans the template name inside the quotes of its string literal.
+	// It is not valid when the name is not written as one.
+	Name Span
 
 	// Template is the template name the call passes.
 	Template string

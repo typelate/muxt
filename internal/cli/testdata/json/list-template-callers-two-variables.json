@@ -28,7 +28,19 @@
 								"file": "$DIR/template.go",
 								"line": 21,
 								"column": 6,
-								"offset": 358
+								"offset": 358,
+								"end_line": 21,
+								"end_column": 69,
+								"end_offset": 421
+							},
+							"name_position": {
+								"file": "$DIR/template.go",
+								"line": 21,
+								"column": 50,
+								"offset": 402,
+								"end_line": 21,
+								"end_column": 62,
+								"end_offset": 414
 							},
 							"data": {
 								"text": "T",
@@ -59,8 +71,20 @@
 							"position": {
 								"file": "$DIR/admin/layout.gohtml",
 								"line": 1,
-								"column": 37,
-								"offset": 36
+								"column": 26,
+								"offset": 25,
+								"end_line": 1,
+								"end_column": 49,
+								"end_offset": 48
+							},
+							"name_position": {
+								"file": "$DIR/admin/layout.gohtml",
+								"line": 1,
+								"column": 38,
+								"offset": 37,
+								"end_line": 1,
+								"end_column": 44,
+								"end_offset": 43
 							},
 							"data": {
 								"text": "T",
@@ -109,8 +133,20 @@
 							"position": {
 								"file": "$DIR/public/layout.gohtml",
 								"line": 1,
-								"column": 38,
-								"offset": 37
+								"column": 27,
+								"offset": 26,
+								"end_line": 1,
+								"end_column": 50,
+								"end_offset": 49
+							},
+							"name_position": {
+								"file": "$DIR/public/layout.gohtml",
+								"line": 1,
+								"column": 39,
+								"offset": 38,
+								"end_line": 1,
+								"end_column": 45,
+								"end_offset": 44
 							},
 							"data": {
 								"text": "T",
@@ -142,7 +178,19 @@
 								"file": "$DIR/template.go",
 								"line": 22,
 								"column": 6,
-								"offset": 427
+								"offset": 427,
+								"end_line": 22,
+								"end_column": 71,
+								"end_offset": 492
+							},
+							"name_position": {
+								"file": "$DIR/template.go",
+								"line": 22,
+								"column": 51,
+								"offset": 472,
+								"end_line": 22,
+								"end_column": 64,
+								"end_offset": 485
 							},
 							"data": {
 								"text": "T",

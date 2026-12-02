@@ -104,6 +104,7 @@ func readVariable(pkg *packages.Package, name string, imports map[string]source.
 			TemplateName: source.Span{Position: d.TemplateName.Position, Length: d.TemplateName.Length, End: d.TemplateName.End},
 			NameSpan:     source.Span{Position: d.NameSpan.Position, Length: d.NameSpan.Length, End: d.NameSpan.End},
 			Tree:         d.Tree,
+			Text:         d.Text(),
 			Package:      d.Package,
 		}
 	}
@@ -112,6 +113,8 @@ func readVariable(pkg *packages.Package, name string, imports map[string]source.
 		literal[call.Call] = true
 		variable.Calls = append(variable.Calls, source.Call{
 			Position: pkg.Fset.Position(call.Call.Pos()),
+			End:      pkg.Fset.Position(call.Call.End()),
+			Name:     nameInQuotes(pkg.Fset, call.Call),
 			Template: call.TemplateName,
 			Data:     call.DataType,
 		})
@@ -122,6 +125,21 @@ func readVariable(pkg *packages.Package, name string, imports map[string]source.
 		}
 	}
 	return variable, nil
+}
+
+// nameInQuotes spans the template name inside the quotes of the string literal
+// that is the second argument of an ExecuteTemplate call. It is the zero Span
+// when the name is written some other way.
+func nameInQuotes(fset *token.FileSet, call *ast.CallExpr) source.Span {
+	if len(call.Args) != 3 {
+		return source.Span{}
+	}
+	lit, ok := call.Args[1].(*ast.BasicLit)
+	if !ok || lit.Kind != token.STRING || len(lit.Value) < 2 {
+		return source.Span{}
+	}
+	start, end := fset.Position(lit.Pos()+1), fset.Position(lit.End()-1)
+	return source.Span{Position: start, Length: end.Offset - start.Offset, End: end}
 }
 
 // executeTemplateCalls yields every variable.ExecuteTemplate(w, name, data)

@@ -27,8 +27,20 @@
 							"position": {
 								"file": "$DIR/old.gohtml",
 								"line": 1,
-								"column": 37,
-								"offset": 36
+								"column": 26,
+								"offset": 25,
+								"end_line": 1,
+								"end_column": 48,
+								"end_offset": 47
+							},
+							"name_position": {
+								"file": "$DIR/old.gohtml",
+								"line": 1,
+								"column": 38,
+								"offset": 37,
+								"end_line": 1,
+								"end_column": 45,
+								"end_offset": 44
 							},
 							"data": {
 								"text": "untyped nil"

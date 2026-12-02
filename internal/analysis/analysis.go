@@ -13,6 +13,7 @@ import (
 	"text/template"
 
 	"github.com/typelate/muxt/internal/astgen"
+	"github.com/typelate/muxt/internal/source"
 )
 
 //go:embed *.txt.template
@@ -68,8 +69,14 @@ type TemplateReference struct {
 	Name     string
 	Kind     TemplateReferenceKind
 	Position token.Position
-	DataType types.Type
-	Data     string
+	// Span is the whole action or call and NameSpan the name of the template
+	// it calls inside its quotes, in the file that holds them. Either is not
+	// valid when the reference cannot be located, and NameSpan when the name is
+	// not a string literal. Position, which the text listing prints, is where
+	// the reference starts.
+	Span, NameSpan source.Span
+	DataType       types.Type
+	Data           string
 }
 
 // NamedReferences is the references of one template, with the imports its

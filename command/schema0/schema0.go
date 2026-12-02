@@ -208,8 +208,15 @@ type TemplateReference struct {
 	Name string `json:"name"`
 	// Kind is "template" or "execute_template".
 	Kind string `json:"kind"`
-	// Position is the place of the reference.
+	// Position is the stretch of the reference: for a {{template}} action
+	// (or the opening clause of a {{block}}), from its "{{" to the byte after
+	// its "}}"; for an ExecuteTemplate call, the whole call expression, from
+	// its first byte to the byte after its closing parenthesis.
 	Position Position `json:"position"`
+	// NamePosition is the stretch of the name of the template the reference
+	// calls, inside its quotes; it is absent when the name is not a string
+	// literal.
+	NamePosition *Position `json:"name_position,omitzero"`
 	// Data is the type the template is given; it is absent when muxt does
 	// not know it.
 	Data *Type `json:"data,omitzero"`

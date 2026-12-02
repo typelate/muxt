@@ -57,10 +57,13 @@ func templateCallers(config TemplateCallersConfiguration, pkg source.Package, lt
 
 	global.InspectTemplateNode = func(node *htt.TemplateNode, tree *htt.Tree, data types.Type, _ check.Definition) {
 		pos := check.ParseNodePosition(tree, node)
+		span, name := actionSpans(lt, tree, node)
 		refs[node.Name] = append(refs[node.Name], TemplateReference{
 			Position: pos,
 			Kind:     ParseTemplateNode,
 			Name:     tree.Name,
+			Span:     span,
+			NameSpan: name,
 			DataType: data,
 		})
 	}
@@ -70,6 +73,8 @@ func templateCallers(config TemplateCallersConfiguration, pkg source.Package, lt
 			Position: c.Position,
 			Kind:     ExecuteTemplateNode,
 			Name:     c.Template,
+			Span:     callSpan(c),
+			NameSpan: c.Name,
 			DataType: c.Data,
 		})
 		executeTemplateTree(global, lt.Set, c.Template, c.Data)

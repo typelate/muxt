@@ -62,8 +62,20 @@ func RenderAlone(w io.Writer) error {
 							"position": {
 								"file": "$DIR/index.gohtml",
 								"line": 4,
-								"column": 30,
-								"offset": 210
+								"column": 19,
+								"offset": 199,
+								"end_line": 4,
+								"end_column": 48,
+								"end_offset": 228
+							},
+							"name_position": {
+								"file": "$DIR/index.gohtml",
+								"line": 4,
+								"column": 31,
+								"offset": 211,
+								"end_line": 4,
+								"end_column": 37,
+								"end_offset": 217
 							},
 							"data": {
 								"text": "string"
@@ -80,8 +92,20 @@ func RenderAlone(w io.Writer) error {
 							"position": {
 								"file": "$DIR/index.gohtml",
 								"line": 1,
-								"column": 29,
-								"offset": 28
+								"column": 18,
+								"offset": 17,
+								"end_line": 1,
+								"end_column": 46,
+								"end_offset": 45
+							},
+							"name_position": {
+								"file": "$DIR/index.gohtml",
+								"line": 1,
+								"column": 30,
+								"offset": 29,
+								"end_line": 1,
+								"end_column": 36,
+								"end_offset": 35
 							},
 							"data": {
 								"text": "string"
@@ -93,8 +117,20 @@ func RenderAlone(w io.Writer) error {
 							"position": {
 								"file": "$DIR/index.gohtml",
 								"line": 1,
-								"column": 73,
-								"offset": 72
+								"column": 62,
+								"offset": 61,
+								"end_line": 1,
+								"end_column": 83,
+								"end_offset": 82
+							},
+							"name_position": {
+								"file": "$DIR/index.gohtml",
+								"line": 1,
+								"column": 74,
+								"offset": 73,
+								"end_line": 1,
+								"end_column": 78,
+								"end_offset": 77
 							},
 							"data": {
 								"text": "Item",

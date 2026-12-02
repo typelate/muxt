@@ -30,7 +30,19 @@
 								"file": "$DIR/template_routes.go",
 								"line": 38,
 								"column": 13,
-								"offset": 877
+								"offset": 877,
+								"end_line": 38,
+								"end_column": 72,
+								"end_offset": 936
+							},
+							"name_position": {
+								"file": "$DIR/template_routes.go",
+								"line": 38,
+								"column": 45,
+								"offset": 909,
+								"end_line": 38,
+								"end_column": 65,
+								"end_offset": 929
 							},
 							"data": {
 								"text": "*TemplateData[RoutesReceiver, any]",

@@ -28,7 +28,19 @@
 								"file": "$DIR/template.go",
 								"line": 18,
 								"column": 41,
-								"offset": 274
+								"offset": 274,
+								"end_line": 18,
+								"end_column": 90,
+								"end_offset": 323
+							},
+							"name_position": {
+								"file": "$DIR/template.go",
+								"line": 18,
+								"column": 71,
+								"offset": 304,
+								"end_line": 18,
+								"end_column": 83,
+								"end_offset": 316
 							},
 							"data": {
 								"text": "untyped nil"
@@ -45,8 +57,20 @@
 							"position": {
 								"file": "$DIR/old.gohtml",
 								"line": 1,
-								"column": 37,
-								"offset": 36
+								"column": 26,
+								"offset": 25,
+								"end_line": 1,
+								"end_column": 48,
+								"end_offset": 47
+							},
+							"name_position": {
+								"file": "$DIR/old.gohtml",
+								"line": 1,
+								"column": 38,
+								"offset": 37,
+								"end_line": 1,
+								"end_column": 45,
+								"end_offset": 44
 							},
 							"data": {
 								"text": "untyped nil"

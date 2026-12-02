@@ -67,6 +67,14 @@ func templateReference(pkg source.Package, q types.Qualifier, dataType string, r
 		Kind:     ref.Kind.String(),
 		Position: Position(ref.Position),
 	}
+	// A reference that could not be located in its file is its start alone.
+	if ref.Span.IsValid() {
+		out.Position = Span(ref.Span.Position, ref.Span.End)
+	}
+	if ref.NameSpan.IsValid() {
+		name := Span(ref.NameSpan.Position, ref.NameSpan.End)
+		out.NamePosition = &name
+	}
 	// A call in code the type checker skipped has no data type.
 	if ref.DataType != nil {
 		data := NewType(pkg, ref.DataType, q)

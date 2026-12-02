@@ -57,10 +57,13 @@ func templateCalls(config TemplateCallsConfiguration, pkg source.Package, lt sou
 	refs := make(map[string][]TemplateReference)
 
 	global.InspectTemplateNode = func(node *htt.TemplateNode, tree *htt.Tree, data types.Type, _ check.Definition) {
+		span, name := actionSpans(lt, tree, node)
 		refs[tree.Name] = append(refs[tree.Name], TemplateReference{
 			Name:     node.Name,
 			Kind:     ParseTemplateNode,
 			Position: check.ParseNodePosition(tree, node),
+			Span:     span,
+			NameSpan: name,
 			DataType: data,
 		})
 	}

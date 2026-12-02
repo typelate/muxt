@@ -81,12 +81,21 @@ type Definition struct {
 	// definition was read from, empty for the analyzed package.
 	Package string
 
+	// src locates the offsets of Tree's nodes in the file holding the text.
+	src source
+
 	// blockPipeline is the pipeline a block clause passes to the
 	// template it defines, and is nil for every other definition. A
 	// block clause cannot be written without one, so its presence is
 	// what tells a block from a define.
 	blockPipeline *htt.PipeNode
 }
+
+// Text resolves the offsets of the nodes of the definition's tree, which count
+// bytes of the text it was parsed from, to the file that holds the text. For a
+// template written as a Go string literal the file is the Go file, and the
+// offsets take its escape sequences into account.
+func (d Definition) Text() muxtsource.TextMap { return d.src.TextMap }
 
 // IsBlock reports whether a block clause defined this template, rather
 // than a define clause.
@@ -251,7 +260,7 @@ func displaces(prev, next Definition) bool {
 //
 // options are the lexer options the text was parsed with.
 func definitionsIn(rootName, filename, text string, options lex.Options) []Definition {
-	return definitions(source{file: textFile(filename, text)}, rootName, text, options)
+	return definitions(source{muxtsource.TextMap{File: textFile(filename, text)}}, rootName, text, options)
 }
 
 // definitionsInLiteral returns a Definition for every template that a Go
@@ -274,7 +283,7 @@ func definitionsInLiteral(fset *token.FileSet, lit *ast.BasicLit, rootName strin
 	if offsets == nil {
 		return nil
 	}
-	src := source{file: file, base: file.Offset(lit.Pos()), offsets: offsets}
+	src := source{muxtsource.TextMap{File: file, Base: file.Offset(lit.Pos()), Offsets: offsets}}
 	return definitions(src, rootName, text, options)
 }
 
@@ -316,6 +325,7 @@ func definitions(src source, rootName, text string, options lex.Options) []Defin
 		Define: src.span(textSpan{Off: 0}),
 		End:    src.span(textSpan{Off: len(text)}),
 		Tree:   root,
+		src:    src,
 	}}
 	for _, c := range defineClauses(text, options.LeftDelim, options.RightDelim) {
 		p := parsed[c.Define.Off]
@@ -326,6 +336,7 @@ func definitions(src source, rootName, text string, options lex.Options) []Defin
 			TemplateName:  src.span(c.NameLiteral),
 			NameSpan:      nameSpan(src, c.NameLiteral),
 			Tree:          p.tree,
+			src:           src,
 			blockPipeline: p.pipeline,
 		})
 	}
@@ -512,52 +523,14 @@ func defineClauses(text, leftDelim, rightDelim string) []defineClause {
 // begins partway into the file and its escape sequences are wider in the
 // source than in the value, so offsets there are translated.
 type source struct {
-	file *token.File
-
-	// base is the offset of the template text within file.
-	base int
-
-	// offsets maps each byte offset in the template text to its offset
-	// within the file, relative to base. It is nil when the text and the
-	// file correspond byte for byte.
-	offsets []int
+	muxtsource.TextMap
 }
 
 // span resolves a range of template text. A range that cannot be located
 // resolves to the zero Span, which reports itself invalid.
 func (s source) span(t textSpan) Span {
-	start, ok := s.offset(t.Off)
-	if !ok {
-		return Span{}
-	}
-	end, ok := s.offset(t.Off + t.Len)
-	if !ok {
-		return Span{}
-	}
-	return Span{
-		Position: s.file.Position(s.file.Pos(start)),
-		Length:   end - start,
-		End:      s.file.Position(s.file.Pos(end)),
-	}
-}
-
-// offset translates a byte offset in the template text to one in the
-// file. The offset one past the end of the text is valid, so that a
-// range can address the end of a template.
-func (s source) offset(text int) (int, bool) {
-	switch {
-	case text < 0:
-		return 0, false
-	case s.offsets == nil:
-		if text > s.file.Size() {
-			return 0, false
-		}
-		return s.base + text, true
-	case text >= len(s.offsets):
-		return 0, false
-	default:
-		return s.base + s.offsets[text], true
-	}
+	resolved := s.Span(t.Off, t.Off+t.Len)
+	return Span{Position: resolved.Position, Length: resolved.Length, End: resolved.End}
 }
 
 // textFile builds a token.File over template text so that byte offsets
