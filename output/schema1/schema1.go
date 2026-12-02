@@ -211,6 +211,13 @@ type TemplateReference struct {
 	// Data is the type the template is given; it is absent when muxt does
 	// not know it.
 	Data *Type `json:"data,omitzero"`
+	// Receiver is the type of the receiver of the template data, when Data is
+	// the set's template data type, such as RoutesReceiver in
+	// "*TemplateData[RoutesReceiver, any]"; it is absent otherwise.
+	Receiver *Type `json:"receiver,omitzero"`
+	// Result is the type of the result of the template data, such as "any" in
+	// "*TemplateData[RoutesReceiver, any]"; it is absent when Receiver is.
+	Result *Type `json:"result,omitzero"`
 }
 
 // Module is the output of muxt explore-module.

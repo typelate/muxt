@@ -27,7 +27,65 @@
 								"offset": 886
 							},
 							"data": {
-								"text": "*TemplateData[RoutesReceiver, any]"
+								"text": "*TemplateData[RoutesReceiver, any]",
+								"names": [
+									{
+										"name": "TemplateData",
+										"package": "example.com/m/workspace",
+										"position": {
+											"file": "$DIR/workspace/template_routes.go",
+											"line": 58,
+											"column": 6,
+											"offset": 1799
+										},
+										"start": 1,
+										"end": 13
+									},
+									{
+										"name": "RoutesReceiver",
+										"package": "example.com/m/workspace",
+										"position": {
+											"file": "$DIR/workspace/template_routes.go",
+											"line": 20,
+											"column": 6,
+											"offset": 241
+										},
+										"start": 14,
+										"end": 28
+									},
+									{
+										"name": "any",
+										"start": 30,
+										"end": 33
+									}
+								]
+							},
+							"receiver": {
+								"text": "RoutesReceiver",
+								"names": [
+									{
+										"name": "RoutesReceiver",
+										"package": "example.com/m/workspace",
+										"position": {
+											"file": "$DIR/workspace/template_routes.go",
+											"line": 20,
+											"column": 6,
+											"offset": 241
+										},
+										"start": 0,
+										"end": 14
+									}
+								]
+							},
+							"result": {
+								"text": "any",
+								"names": [
+									{
+										"name": "any",
+										"start": 0,
+										"end": 3
+									}
+								]
 							}
 						}
 					]
@@ -59,7 +117,65 @@
 								"offset": 877
 							},
 							"data": {
-								"text": "*TemplateData[RoutesReceiver, any]"
+								"text": "*TemplateData[RoutesReceiver, any]",
+								"names": [
+									{
+										"name": "TemplateData",
+										"package": "example.com/m",
+										"position": {
+											"file": "$DIR/template_routes.go",
+											"line": 58,
+											"column": 6,
+											"offset": 1788
+										},
+										"start": 1,
+										"end": 13
+									},
+									{
+										"name": "RoutesReceiver",
+										"package": "example.com/m",
+										"position": {
+											"file": "$DIR/template_routes.go",
+											"line": 20,
+											"column": 6,
+											"offset": 235
+										},
+										"start": 14,
+										"end": 28
+									},
+									{
+										"name": "any",
+										"start": 30,
+										"end": 33
+									}
+								]
+							},
+							"receiver": {
+								"text": "RoutesReceiver",
+								"names": [
+									{
+										"name": "RoutesReceiver",
+										"package": "example.com/m",
+										"position": {
+											"file": "$DIR/template_routes.go",
+											"line": 20,
+											"column": 6,
+											"offset": 235
+										},
+										"start": 0,
+										"end": 14
+									}
+								]
+							},
+							"result": {
+								"text": "any",
+								"names": [
+									{
+										"name": "any",
+										"start": 0,
+										"end": 3
+									}
+								]
 							}
 						}
 					]

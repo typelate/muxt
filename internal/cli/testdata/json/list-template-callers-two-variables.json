@@ -25,7 +25,21 @@
 								"offset": 358
 							},
 							"data": {
-								"text": "T"
+								"text": "T",
+								"names": [
+									{
+										"name": "T",
+										"package": "example.com/server",
+										"position": {
+											"file": "$DIR/template.go",
+											"line": 18,
+											"column": 6,
+											"offset": 327
+										},
+										"start": 0,
+										"end": 1
+									}
+								]
 							}
 						}
 					]
@@ -43,7 +57,21 @@
 								"offset": 36
 							},
 							"data": {
-								"text": "T"
+								"text": "T",
+								"names": [
+									{
+										"name": "T",
+										"package": "example.com/server",
+										"position": {
+											"file": "$DIR/template.go",
+											"line": 18,
+											"column": 6,
+											"offset": 327
+										},
+										"start": 0,
+										"end": 1
+									}
+								]
 							}
 						}
 					]
@@ -73,7 +101,21 @@
 								"offset": 37
 							},
 							"data": {
-								"text": "T"
+								"text": "T",
+								"names": [
+									{
+										"name": "T",
+										"package": "example.com/server",
+										"position": {
+											"file": "$DIR/template.go",
+											"line": 18,
+											"column": 6,
+											"offset": 327
+										},
+										"start": 0,
+										"end": 1
+									}
+								]
 							}
 						}
 					]
@@ -91,7 +133,21 @@
 								"offset": 427
 							},
 							"data": {
-								"text": "T"
+								"text": "T",
+								"names": [
+									{
+										"name": "T",
+										"package": "example.com/server",
+										"position": {
+											"file": "$DIR/template.go",
+											"line": 18,
+											"column": 6,
+											"offset": 327
+										},
+										"start": 0,
+										"end": 1
+									}
+								]
 							}
 						}
 					]

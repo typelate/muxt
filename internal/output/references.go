@@ -1,6 +1,8 @@
 package output
 
 import (
+	"go/types"
+
 	"github.com/typelate/muxt/internal/analysis"
 	"github.com/typelate/muxt/internal/source"
 	"github.com/typelate/muxt/output/schema1"
@@ -17,8 +19,11 @@ type ReferenceSet struct {
 	// Package is the package the variable is declared in.
 	Package source.Package
 	// Variable is the templates variable's name.
-	Variable  string
-	Templates []analysis.NamedReferences
+	Variable string
+	// TemplateDataType is the name of the set's template data type, which
+	// is what a reference's receiver and result are read from.
+	TemplateDataType string
+	Templates        []analysis.NamedReferences
 }
 
 // TemplateCalls is what muxt list-template-calls prints with --format json.
@@ -41,7 +46,7 @@ func templateSet(set ReferenceSet) schema1.TemplateSet {
 	for i, named := range set.Templates {
 		references := make([]schema1.TemplateReference, len(named.References))
 		for j, ref := range named.References {
-			references[j] = templateReference(ref)
+			references[j] = templateReference(set.Package, named.Formatter.Qualifier, set.TemplateDataType, ref)
 		}
 		templates[i] = schema1.TemplateReferences{Name: named.Name, References: references}
 	}
@@ -54,15 +59,19 @@ func templateSet(set ReferenceSet) schema1.TemplateSet {
 	}
 }
 
-func templateReference(ref analysis.TemplateReference) schema1.TemplateReference {
+// templateReference writes the types with q, the qualifier that wrote
+// ref.Data, so the text of the data is the text the text listing prints.
+func templateReference(pkg source.Package, q types.Qualifier, dataType string, ref analysis.TemplateReference) schema1.TemplateReference {
 	out := schema1.TemplateReference{
 		Name:     ref.Name,
 		Kind:     ref.Kind.String(),
 		Position: Position(ref.Position),
 	}
 	// A call in code the type checker skipped has no data type.
-	if ref.Data != "" {
-		out.Data = &schema1.Type{Text: ref.Data}
+	if ref.DataType != nil {
+		data := NewType(pkg, ref.DataType, q)
+		out.Data = &data
+		out.Receiver, out.Result = TemplateData(pkg, ref.DataType, dataType, q)
 	}
 	return out
 }

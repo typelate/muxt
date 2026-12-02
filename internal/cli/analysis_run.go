@@ -157,7 +157,7 @@ func runListing(cmd *cobra.Command, loadPackages packageLoader, runs []packageRu
 			if sets.collect(func() []output.ReferenceSet {
 				var collected []output.ReferenceSet
 				for _, variable := range listed.variables {
-					set := output.ReferenceSet{Dir: job.Dir, Package: pkg, Variable: variable.Name, Templates: variable.Templates}
+					set := output.ReferenceSet{Dir: job.Dir, Package: pkg, Variable: variable.Name, TemplateDataType: job.Config.TemplateDataType, Templates: variable.Templates}
 					if keyed {
 						set.Key, set.Entry = job.Key, job.Where()
 					}

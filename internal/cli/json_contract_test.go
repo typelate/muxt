@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/typelate/muxt/internal/composite"
 	"github.com/typelate/muxt/internal/output"
 	"github.com/typelate/muxt/output/schema1"
 )
@@ -141,6 +142,110 @@ func init() {
 `)
 	}
 	return dir
+}
+
+// TestJSONContractTemplateData states that a reference whose data is the
+// set's template data type names each type in it with its declaration, and
+// gives the receiver and the result as types of their own.
+func TestJSONContractTemplateData(t *testing.T) {
+	if testing.Short() {
+		t.Skip("generates with the go command")
+	}
+	dir := generatedEntryModule(t, map[string]string{".": "Root"}, nil)
+
+	stdout, _, err := execute(t, dir, "list-template-callers", "--format", "json")
+	require.NoError(t, err, "list-template-callers --format json")
+
+	got := listingContract(t, "list-template-callers", stdout)
+	require.Len(t, got.Sets, 1, "sets")
+	require.Len(t, got.Sets[0].Templates, 1, "templates")
+	require.Len(t, got.Sets[0].Templates[0].References, 1, "references")
+	ref := got.Sets[0].Templates[0].References[0]
+
+	require.NotNil(t, ref.Data, "data")
+	assert.Equal(t, "*TemplateData[RoutesReceiver, any]", ref.Data.Text, "data text")
+	require.Len(t, ref.Data.Names, 3, "data names: TemplateData, RoutesReceiver and any")
+	assert.Equal(t, "TemplateData", ref.Data.Names[0].Name, "first mention")
+	require.NotNil(t, ref.Data.Names[0].Position, "TemplateData is declared in the generated file")
+	requireSameFile(t, filepath.Join(dir, "template_routes.go"), ref.Data.Names[0].Position.File, "TemplateData declaration file")
+
+	require.NotNil(t, ref.Receiver, "receiver")
+	assert.Equal(t, "RoutesReceiver", ref.Receiver.Text, "receiver text")
+	require.Len(t, ref.Receiver.Names, 1, "receiver names")
+	assert.Equal(t, ref.Data.Names[1].Identifier, ref.Receiver.Names[0].Identifier, "the receiver mention is the data's second mention")
+
+	require.NotNil(t, ref.Result, "result")
+	assert.Equal(t, "any", ref.Result.Text, "result text")
+	goldenJSON(t, "list-template-callers-template-data", dir, stdout)
+}
+
+// TestJSONContractRenamedTemplateData states that the template data type a
+// reference's receiver and result are read from is the one the muxt.json entry
+// names.
+func TestJSONContractRenamedTemplateData(t *testing.T) {
+	if testing.Short() {
+		t.Skip("generates with the go command")
+	}
+	dir := entryModule(t, map[string]string{".": "Root"}, nil)
+	writeTestFile(t, dir, composite.FileName, `{"packages": {"example.com/m": [{"use_receiver_type": "Root", "output_template_data_type": "PageData"}]}}`)
+	_, _, err := generateWithLoader(t, dir)
+	require.NoError(t, err, "muxt generate")
+
+	stdout, _, err := execute(t, dir, "list-template-callers", "--format", "json")
+	require.NoError(t, err, "list-template-callers --format json")
+
+	got := listingContract(t, "list-template-callers", stdout)
+	require.Len(t, got.Sets, 1, "sets")
+	ref := got.Sets[0].Templates[0].References[0]
+	require.NotNil(t, ref.Data, "data")
+	assert.Equal(t, "*PageData[RoutesReceiver, any]", ref.Data.Text, "data text")
+	require.NotNil(t, ref.Receiver, "receiver")
+	assert.Equal(t, "RoutesReceiver", ref.Receiver.Text, "receiver text")
+	require.NotNil(t, ref.Result, "result")
+	assert.Equal(t, "any", ref.Result.Text, "result text")
+}
+
+// TestJSONContractImportedDataType states that a type declared in another
+// package is named with its package and no position: go/types reads that
+// package from export data, whose positions are made up.
+func TestJSONContractImportedDataType(t *testing.T) {
+	if testing.Short() {
+		t.Skip("loads packages with the go command")
+	}
+	dir := t.TempDir()
+	writeTestFile(t, dir, "go.mod", "module example.com/server\n\ngo 1.24\n")
+	writeTestFile(t, dir, "template.go", `package server
+
+import (
+	"embed"
+	"html/template"
+	"io"
+	"time"
+)
+
+//go:embed *.gohtml
+var templatesFS embed.FS
+
+var templates = template.Must(template.ParseFS(templatesFS, "*.gohtml"))
+
+func init() {
+	_ = templates.ExecuteTemplate(io.Discard, "clock", time.Time{})
+}
+`)
+	writeTestFile(t, dir, "clock.gohtml", `{{define "clock"}}{{.Year}}{{end}}`+"\n")
+
+	stdout, _, err := execute(t, dir, "list-template-callers", "--format", "json")
+	require.NoError(t, err, "list-template-callers --format json")
+
+	got := listingContract(t, "list-template-callers", stdout)
+	require.Len(t, got.Sets, 1, "sets")
+	require.Len(t, got.Sets[0].Templates, 1, "templates")
+	require.Len(t, got.Sets[0].Templates[0].References, 1, "references")
+	data := got.Sets[0].Templates[0].References[0].Data
+	require.NotNil(t, data, "data")
+	assert.Equal(t, "time.Time", data.Text, "data text")
+	require.Len(t, data.Names, 1, "data names")
+	assert.Equal(t, schema1.Identifier{Name: "Time", Package: "time"}, data.Names[0].Identifier, "time.Time has a package and no position")
 }
 
 func TestJSONContract(t *testing.T) {
