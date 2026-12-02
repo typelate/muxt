@@ -51,12 +51,17 @@ func routeSet(set RouteSet) schema1.RouteSet {
 	for i, m := range routes.ReceiverMethods {
 		out.ReceiverMethods[i] = schema1.Function{Identifier: Identifier(set.Package, m.Func), Signature: NewType(set.Package, m.Func.Type(), nil)}
 	}
-	// A function map holds no declaration of its own, so a template function
-	// is its name alone until the map's keys carry positions.
-	for i, f := range routes.Functions {
-		out.Functions[i] = schema1.Function{Identifier: schema1.Identifier{Name: f.Name}, Signature: NewType(set.Package, f.Type, nil)}
-	}
 	variable := variableNamed(set.Package, routes.Variable)
+	// A function map holds no declaration of its own: a template function is
+	// declared where its FuncMap key is written, and a builtin has no place.
+	for i, f := range routes.Functions {
+		function := schema1.Function{Identifier: schema1.Identifier{Name: f.Name}, Signature: NewType(set.Package, f.Type, nil)}
+		if pos, ok := variable.FuncPositions[f.Name]; ok {
+			p := Position(pos)
+			function.Position = &p
+		}
+		out.Functions[i] = function
+	}
 	for i, def := range routes.Definitions {
 		out.Routes[i] = route(variable, def.String)
 	}

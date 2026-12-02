@@ -59,48 +59,96 @@ var templates = template.Must(template.New("").Funcs(template.FuncMap{
 			"functions": [
 				{
 					"name": "fields",
+					"position": {
+						"file": "$DIR/templates.go",
+						"line": 18,
+						"column": 2,
+						"offset": 331
+					},
 					"signature": {
 						"text": "func(s string) []string"
 					}
 				},
 				{
 					"name": "join",
+					"position": {
+						"file": "$DIR/templates.go",
+						"line": 19,
+						"column": 2,
+						"offset": 359
+					},
 					"signature": {
 						"text": "func(elems []string, sep string) string"
 					}
 				},
 				{
 					"name": "lower",
+					"position": {
+						"file": "$DIR/templates.go",
+						"line": 14,
+						"column": 2,
+						"offset": 214
+					},
 					"signature": {
 						"text": "func(s string) string"
 					}
 				},
 				{
 					"name": "repeat",
+					"position": {
+						"file": "$DIR/templates.go",
+						"line": 16,
+						"column": 2,
+						"offset": 274
+					},
 					"signature": {
 						"text": "func(s string, count int) string"
 					}
 				},
 				{
 					"name": "replace",
+					"position": {
+						"file": "$DIR/templates.go",
+						"line": 20,
+						"column": 2,
+						"offset": 385
+					},
 					"signature": {
 						"text": "func(s string, old string, new string) string"
 					}
 				},
 				{
 					"name": "title",
+					"position": {
+						"file": "$DIR/templates.go",
+						"line": 17,
+						"column": 2,
+						"offset": 302
+					},
 					"signature": {
 						"text": "func(s string) string"
 					}
 				},
 				{
 					"name": "trim",
+					"position": {
+						"file": "$DIR/templates.go",
+						"line": 15,
+						"column": 2,
+						"offset": 243
+					},
 					"signature": {
 						"text": "func(s string) string"
 					}
 				},
 				{
 					"name": "upper",
+					"position": {
+						"file": "$DIR/templates.go",
+						"line": 13,
+						"column": 2,
+						"offset": 185
+					},
 					"signature": {
 						"text": "func(s string) string"
 					}
