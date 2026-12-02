@@ -44,6 +44,11 @@ var (
 	Partial  TemplateData[Server, int64]
 	Plains   []string
 )
+
+type Number interface{ ~int | ~float64 }
+
+func Sum[N Number](ns ...N) N { var n N; return n }
+func Shadow[int any](x int)   {}
 `
 
 func TestNewType(t *testing.T) {
@@ -83,8 +88,14 @@ func TestNewType(t *testing.T) {
 		{name: "a named function type", typ: declared("Opt"), names: []string{"Option"}},
 		{name: "a type of another package", typ: types.NewSlice(types.NewPointer(duration)), names: []string{"Duration"}},
 		{name: "two packages of one name", typ: types.NewMap(duration, elsewhereDuration), names: []string{"Duration", "Duration"}},
-		{name: "unsafe.Pointer", typ: types.Typ[types.UnsafePointer], names: nil},
-		{name: "an uninstantiated generic, which TypeString writes with its parameters", typ: declared("TemplateData"), names: nil},
+		{name: "unsafe.Pointer, a named type of package unsafe", typ: types.Typ[types.UnsafePointer], names: []string{"Pointer"}},
+		{name: "an uninstantiated generic with parameters of one constraint", typ: declared("TemplateData"), names: []string{"TemplateData", "any"}},
+		{name: "an uninstantiated generic with parameters of two constraints", typ: declared("Pair"), names: []string{"Pair", "comparable", "any"}},
+		{name: "an uninstantiated generic alias", typ: declared("List"), names: []string{"List", "any"}},
+		{name: "a generic function", typ: declared("Sum"), names: []string{"Number"}},
+		{name: "a type parameter that shadows a predeclared name", typ: declared("Shadow"), names: []string{"any"}},
+		{name: "a parameter list", typ: declared("Handler").(*types.Signature).Params(), names: []string{"Server"}},
+		{name: "a union", typ: types.NewUnion([]*types.Term{types.NewTerm(true, types.Typ[types.Int]), types.NewTerm(false, declared("Server"))}), names: []string{"Server"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			// The qualifier remembers the names it gave, so each side has its own.

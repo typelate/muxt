@@ -18,21 +18,20 @@ import (
 // it first sees it, such as an astgen.TypeFormatter, gives the names it would
 // have. A mention covers the qualifier and the name, as in "time.Duration".
 //
-// A type that is not a named type, a pointer, a slice, an array, a map, a
-// channel, a function or a basic type -- a struct, an interface -- is written by
-// TypeString and adds no mention: its members are not names of the type.
-// Should NewType's text ever differ from TypeString's, as it does for a generic
-// type that has not been instantiated, the result is TypeString's text without
-// mentions, since an offset into the wrong text is worse than no offset.
+// A struct and an interface are the one place NewType hands the writing to
+// TypeString: go/types spells them with rules of their own (the
+// "interface{comparable}" special case, the package comment on an unexported
+// field when q is nil), and their members are not names of the type, so they
+// add no mention. Every other type is written here, so the text is never
+// TypeString's by a fallback; the guard test in types_test.go states that the
+// two agree for each kind.
 func NewType(fset *token.FileSet, t types.Type, q types.Qualifier) schema1.Type {
 	if t == nil {
+		// What TypeString writes for a nil type.
 		return schema1.Type{Text: "<nil>"}
 	}
 	w := &typeWriter{fset: fset, qualifier: q}
 	w.typ(t)
-	if want := types.TypeString(t, q); w.text.String() != want {
-		return schema1.Type{Text: want}
-	}
 	return schema1.Type{Text: w.text.String(), Names: w.names}
 }
 
@@ -49,21 +48,36 @@ func (w *typeWriter) typ(t types.Type) {
 	switch t := t.(type) {
 	case *types.Basic:
 		if t.Kind() == types.UnsafePointer {
-			// go/types writes it as a name of package unsafe.
-			w.verbatim(t)
+			// go/types writes it as a named type of package unsafe.
+			w.typeName(types.Unsafe.Scope().Lookup(t.Name()).(*types.TypeName))
 			return
 		}
 		w.text.WriteString(t.Name())
 	case *types.Named:
 		w.typeName(t.Obj())
-		if args := t.TypeArgs(); args.Len() > 0 {
-			w.typeArguments(args)
-		}
+		w.instanceOrParameters(t.TypeArgs(), t.TypeParams())
 	case *types.Alias:
 		w.typeName(t.Obj())
-		if args := t.TypeArgs(); args.Len() > 0 {
-			w.typeArguments(args)
+		w.instanceOrParameters(t.TypeArgs(), t.TypeParams())
+	case *types.TypeParam:
+		w.text.WriteString(t.Obj().Name())
+		if types.Universe.Lookup(t.Obj().Name()) != nil {
+			// go/types marks a type parameter named like a predeclared type.
+			w.text.WriteString("/* type parameter */")
 		}
+	case *types.Union:
+		for i := range t.Len() {
+			if i > 0 {
+				w.text.WriteString(" | ")
+			}
+			term := t.Term(i)
+			if term.Tilde() {
+				w.text.WriteByte('~')
+			}
+			w.typ(term.Type())
+		}
+	case *types.Tuple:
+		w.tuple(t, false)
 	case *types.Pointer:
 		w.text.WriteByte('*')
 		w.typ(t.Elem())
@@ -83,21 +97,50 @@ func (w *typeWriter) typ(t types.Type) {
 	case *types.Chan:
 		w.channel(t)
 	case *types.Signature:
-		if t.TypeParams().Len() > 0 {
-			w.verbatim(t)
-			return
-		}
 		w.text.WriteString("func")
 		w.signature(t)
+	case *types.Struct, *types.Interface:
+		w.text.WriteString(types.TypeString(t, w.qualifier))
 	default:
-		// A struct, an interface, a type parameter or anything go/types adds.
-		w.verbatim(t)
+		// A type implemented outside go/types, which TypeString writes with String.
+		w.text.WriteString(t.String())
 	}
 }
 
-// verbatim writes t as TypeString does and records no mention.
-func (w *typeWriter) verbatim(t types.Type) {
-	w.text.WriteString(types.TypeString(t, w.qualifier))
+// instanceOrParameters writes what follows the name of a generic type: the
+// type arguments of an instance, or the type parameters of one not
+// instantiated.
+func (w *typeWriter) instanceOrParameters(args *types.TypeList, params *types.TypeParamList) {
+	switch {
+	case args.Len() > 0:
+		w.typeArguments(args)
+	case params.Len() > 0:
+		w.typeParameters(params)
+	}
+}
+
+// typeParameters writes "[K comparable, V any]": consecutive parameters of one
+// constraint share it, as go/types writes them.
+func (w *typeWriter) typeParameters(params *types.TypeParamList) {
+	w.text.WriteByte('[')
+	var prev types.Type
+	for i := range params.Len() {
+		p := params.At(i)
+		if i > 0 {
+			if p.Constraint() != prev {
+				w.text.WriteByte(' ')
+				w.typ(prev)
+			}
+			w.text.WriteString(", ")
+		}
+		prev = p.Constraint()
+		w.typ(p)
+	}
+	if prev != nil {
+		w.text.WriteByte(' ')
+		w.typ(prev)
+	}
+	w.text.WriteByte(']')
 }
 
 // typeName writes the qualifier and name of obj and records the mention.
@@ -153,6 +196,9 @@ func (w *typeWriter) channel(c *types.Chan) {
 
 // signature writes the parameters and results of sig, which follow "func".
 func (w *typeWriter) signature(sig *types.Signature) {
+	if sig.TypeParams().Len() > 0 {
+		w.typeParameters(sig.TypeParams())
+	}
 	w.tuple(sig.Params(), sig.Variadic())
 	switch results := sig.Results(); {
 	case results.Len() == 0:
