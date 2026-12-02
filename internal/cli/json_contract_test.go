@@ -376,6 +376,38 @@ func main() {}
 	requireDeclaredAt(t, file, "Page struct", page.Position, "domain.Page position")
 }
 
+// TestJSONContractRoutePositionInEscapedLiteral states that a route's position
+// covers its name, and only its name, in a template written as an interpreted
+// Go string, where the quotes around the name take two bytes each in the file.
+func TestJSONContractRoutePositionInEscapedLiteral(t *testing.T) {
+	if testing.Short() {
+		t.Skip("loads packages with the go command")
+	}
+	dir := t.TempDir()
+	writeTestFile(t, dir, "go.mod", "module example.com/server\n\ngo 1.24\n")
+	source := `package server
+
+import "html/template"
+
+type Server struct{}
+
+func (Server) F() any { return nil }
+
+var templates = template.Must(template.New("").Parse("{{define \"GET / F()\"}}x\n{{end}}"))
+`
+	writeTestFile(t, dir, "template.go", source)
+
+	stdout, _, err := execute(t, dir, "--use-receiver-type=Server", "--format", "json")
+	require.NoError(t, err, "muxt --format json")
+
+	got := jsonContract[schema1.Routes](t, stdout)
+	require.Len(t, got.Sets, 1, "sets")
+	require.Len(t, got.Sets[0].Routes, 1, "routes")
+	route := got.Sets[0].Routes[0]
+	require.NotNil(t, route.Position, "position")
+	assert.Equal(t, route.Name, source[route.Position.Offset:route.Position.EndOffset], "the bytes the position covers")
+}
+
 func TestJSONContract(t *testing.T) {
 	for _, command := range []string{"list-template-calls", "list-template-callers"} {
 		t.Run(command, func(t *testing.T) {

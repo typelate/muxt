@@ -67,6 +67,10 @@ type Definition struct {
 	// included. It is invalid for a template that has no define clause.
 	TemplateName Span
 
+	// NameSpan spans the name inside the quotes of TemplateName. It is
+	// invalid for a template that has no define clause.
+	NameSpan Span
+
 	// Tree is the defined template's parse tree, the same one the
 	// checker walks, saving a caller a second lookup. It is nil in a
 	// zero Definition, and for a definition the template set does not
@@ -320,11 +324,22 @@ func definitions(src source, rootName, text string, options lex.Options) []Defin
 			Define:        src.span(c.Define),
 			End:           src.span(c.End),
 			TemplateName:  src.span(c.NameLiteral),
+			NameSpan:      nameSpan(src, c.NameLiteral),
 			Tree:          p.tree,
 			blockPipeline: p.pipeline,
 		})
 	}
 	return defs
+}
+
+// nameSpan is the range inside the quotes of a name literal. The quotes are
+// one byte each in the template text, which is not the width they have in
+// the file when the text is an interpreted Go string and they are escaped.
+func nameSpan(src source, literal textSpan) Span {
+	if !literal.IsValid() || literal.Len < 2 {
+		return Span{}
+	}
+	return src.span(textSpan{Off: literal.Off + 1, Len: literal.Len - 2})
 }
 
 // parsedDefinition is what the parser contributes to one definition: the

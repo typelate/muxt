@@ -78,6 +78,7 @@ func readVariable(pkg *packages.Package, name string, imports map[string]source.
 			Define:       source.Span{Position: d.Define.Position, Length: d.Define.Length, End: d.Define.End},
 			End:          source.Span{Position: d.End.Position, Length: d.End.Length, End: d.End.End},
 			TemplateName: source.Span{Position: d.TemplateName.Position, Length: d.TemplateName.Length, End: d.TemplateName.End},
+			NameSpan:     source.Span{Position: d.NameSpan.Position, Length: d.NameSpan.Length, End: d.NameSpan.End},
 			Tree:         d.Tree,
 			Package:      d.Package,
 		}

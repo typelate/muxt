@@ -19,9 +19,8 @@ func TestDefinitionsErrorPosition(t *testing.T) {
 	variable := source.Variable{Name: "templates", Set: ts, Definitions: map[string]source.Definition{
 		name: {
 			Name: name,
-			// The quoted name starts at column 10, so the name itself
-			// starts one byte in, at column 11.
-			TemplateName: source.Span{Position: token.Position{Filename: "index.gohtml", Offset: 9, Line: 1, Column: 10}, Length: len(name) + 2},
+			// The name starts at column 11, after the opening quote.
+			NameSpan: source.Span{Position: token.Position{Filename: "index.gohtml", Offset: 10, Line: 1, Column: 11}, Length: len(name)},
 		},
 	}}
 

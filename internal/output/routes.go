@@ -93,12 +93,8 @@ func route(variable source.Variable, name string) schema1.Route {
 	if !ok {
 		return out
 	}
-	if start, ok := variable.NamePosition(name); ok {
-		// The closing quote is one byte on the line the literal ends on.
-		end := def.TemplateName.End
-		end.Column--
-		end.Offset--
-		out.Position = Span(start, end)
+	if def.NameSpan.IsValid() {
+		out.Position = Span(def.NameSpan.Position, def.NameSpan.End)
 	}
 	if def.End.IsValid() {
 		out.Template = Span(def.Define.Position, def.End.End)

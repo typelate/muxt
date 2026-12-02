@@ -109,13 +109,10 @@ type Variable struct {
 // defines it: the first byte inside the name's quotes.
 func (v Variable) NamePosition(templateName string) (token.Position, bool) {
 	definition, ok := v.Definitions[templateName]
-	if !ok || !definition.TemplateName.IsValid() {
+	if !ok || !definition.NameSpan.IsValid() {
 		return token.Position{}, false
 	}
-	pos := definition.TemplateName.Position
-	pos.Column++
-	pos.Offset++
-	return pos, true
+	return definition.NameSpan.Position, true
 }
 
 // Definition locates the text defining one template.
@@ -128,6 +125,11 @@ type Definition struct {
 	// template with no define clause -- the one a parsed text itself
 	// carries -- TemplateName and End are unset and Define spans the text.
 	Define, End, TemplateName Span
+
+	// NameSpan is the name inside the quotes of TemplateName, as the bytes
+	// of the file hold it: the quotes of a name in an interpreted Go string
+	// may take two bytes each. It is unset where TemplateName is.
+	NameSpan Span
 
 	// Tree is the template's parse tree.
 	Tree *htt.Tree
