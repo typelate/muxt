@@ -1,11 +1,8 @@
 package cli
 
 import (
-	"encoding/json/jsontext"
-	"encoding/json/v2"
 	"errors"
 	"fmt"
-	"go/types"
 	"io"
 	"log"
 
@@ -13,6 +10,7 @@ import (
 
 	"github.com/typelate/muxt/internal/diagnostic"
 	"github.com/typelate/muxt/internal/muxt"
+	"github.com/typelate/muxt/internal/output"
 )
 
 // warnPartialAST says when the checks that follow ran against source the
@@ -60,25 +58,6 @@ func printMultiLineError(cmd *cobra.Command, err error) bool {
 	return true
 }
 
-// resultJSON writes a --format=json result as encoding/json wrote it before
-// muxt moved to encoding/json/v2, so a script reading it sees no change:
-// map members sorted by key, a nil list or map as null, <, >, &, U+2028
-// and U+2029 escaped, and a go/types named type -- the route listing's
-// Receiver, which has no exported fields -- as an empty object, or null
-// when there is none. encoding/json/v2 refuses to write such a type at all.
-var resultJSON = json.JoinOptions(
-	jsontext.WithIndent("\t"),
-	json.Deterministic(true),
-	json.FormatNilSliceAsNull(true),
-	json.FormatNilMapAsNull(true),
-	jsontext.EscapeForHTML(true),
-	jsontext.EscapeForJS(true),
-	json.WithMarshalers(json.MarshalToFunc(func(enc *jsontext.Encoder, _ *types.Named) error {
-		// Called only for a non-nil pointer; nil is written as null.
-		return enc.WriteValue(jsontext.Value("{}"))
-	})),
-)
-
 // checkFormat rejects a --format writeResult cannot write, so a command
 // refuses it before loading anything rather than after its work is done.
 func checkFormat(cmd *cobra.Command) error {
@@ -101,11 +80,11 @@ func writeResult(cmd *cobra.Command, w io.Writer, result io.WriterTo) error {
 	}
 	switch format {
 	case "json":
-		buf, err := json.Marshal(result, resultJSON)
+		buf, err := output.Encode(result)
 		if err != nil {
 			return err
 		}
-		_, err = w.Write(append(buf, '\n'))
+		_, err = w.Write(buf)
 		return err
 	case "text":
 		_, err := result.WriteTo(w)
@@ -125,10 +104,10 @@ func isJSON(cmd *cobra.Command) (bool, error) {
 // results would otherwise be several top-level values that no JSON parser
 // reads as a document.
 func writeListings(w io.Writer, listings []io.WriterTo) error {
-	buf, err := json.Marshal(listings, resultJSON)
+	buf, err := output.Encode(listings)
 	if err != nil {
 		return fmt.Errorf("encoding listings: %w", err)
 	}
-	_, err = w.Write(append(buf, '\n'))
+	_, err = w.Write(buf)
 	return err
 }
