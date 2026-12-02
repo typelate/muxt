@@ -1,9 +1,9 @@
 package output
 
 import (
-	"go/token"
 	"go/types"
 
+	"github.com/typelate/muxt/internal/source"
 	"github.com/typelate/muxt/output/schema1"
 )
 
@@ -11,21 +11,22 @@ import (
 // as string or error, and a type parameter, have no declaration a reader could
 // open, so they are their name alone. Every other member is left out when
 // go/types does not know it: an object with no package has no package, and one
-// with no valid position has no position.
-func Identifier(fset *token.FileSet, obj types.Object) schema1.Identifier {
+// with no valid position has no position. pkg is the package the output
+// describes, whose file set positions obj.
+func Identifier(pkg source.Package, obj types.Object) schema1.Identifier {
 	id := schema1.Identifier{Name: obj.Name()}
 	if tn, ok := obj.(*types.TypeName); ok {
 		if _, isParam := types.Unalias(tn.Type()).(*types.TypeParam); isParam {
 			return id
 		}
 	}
-	if pkg := obj.Pkg(); pkg != nil {
-		id.Package = pkg.Path()
+	if declaring := obj.Pkg(); declaring != nil {
+		id.Package = declaring.Path()
 	} else {
 		return id
 	}
 	if obj.Pos().IsValid() {
-		pos := Position(fset.Position(obj.Pos()))
+		pos := Position(pkg.Fset.Position(obj.Pos()))
 		id.Position = &pos
 	}
 	return id

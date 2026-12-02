@@ -8,6 +8,7 @@ import (
 	"github.com/typelate/muxt/internal/astgen"
 	"github.com/typelate/muxt/internal/fake"
 	"github.com/typelate/muxt/internal/output"
+	"github.com/typelate/muxt/internal/source"
 	"github.com/typelate/muxt/output/schema1"
 )
 
@@ -99,7 +100,7 @@ func TestNewType(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			// The qualifier remembers the names it gave, so each side has its own.
-			got := output.NewType(fake.FileSet, tt.typ, astgen.NewTypeFormatter("example.com/m").Qualifier)
+			got := output.NewType(source.Package{Fset: fake.FileSet, Types: pkg}, tt.typ, astgen.NewTypeFormatter("example.com/m").Qualifier)
 			want := types.TypeString(tt.typ, astgen.NewTypeFormatter("example.com/m").Qualifier)
 			if got.Text != want {
 				t.Fatalf("NewType(%s).Text = %q, want %q", tt.name, got.Text, want)
@@ -136,7 +137,7 @@ func TestNewTypeQualifiers(t *testing.T) {
 	pair := types.NewMap(duration, elsewhereDuration)
 
 	tf := astgen.NewTypeFormatter("example.com/m")
-	got := output.NewType(token.NewFileSet(), pair, tf.Qualifier)
+	got := output.NewType(source.Package{Fset: token.NewFileSet()}, pair, tf.Qualifier)
 	if want := "map[other.Duration]other.Duration"; got.Text != want {
 		t.Fatalf("NewType(map of two Durations).Text = %q, want %q", got.Text, want)
 	}
@@ -153,7 +154,7 @@ func TestNewTypeQualifiers(t *testing.T) {
 		}
 	}
 
-	got = output.NewType(token.NewFileSet(), duration, nil)
+	got = output.NewType(source.Package{Fset: token.NewFileSet()}, duration, nil)
 	if want := "example.com/other.Duration"; got.Text != want {
 		t.Errorf("NewType(Duration, nil).Text = %q, want %q", got.Text, want)
 	}
@@ -166,7 +167,8 @@ func TestNewTypeQualifiers(t *testing.T) {
 // declared.
 func TestNewTypeMentionPosition(t *testing.T) {
 	pkg := fake.Check(t, "example.com/m", map[string]string{"a.go": typesSource})
-	got := output.NewType(fake.FileSet, pkg.Scope().Lookup("Data").Type(), nil)
+	described := source.Package{Fset: fake.FileSet, Types: pkg}
+	got := output.NewType(described, pkg.Scope().Lookup("Data").Type(), nil)
 
 	if len(got.Names) != 3 {
 		t.Fatalf("NewType(Data).Names = %+v, want three mentions", got.Names)
@@ -182,7 +184,7 @@ func TestNewTypeMentionPosition(t *testing.T) {
 	if *server.Position != want {
 		t.Errorf("Server position = %+v, want %+v", *server.Position, want)
 	}
-	if builtin := output.NewType(fake.FileSet, pkg.Scope().Lookup("Failure").Type(), nil).Names[0]; builtin.Package != "" || builtin.Position != nil {
+	if builtin := output.NewType(described, pkg.Scope().Lookup("Failure").Type(), nil).Names[0]; builtin.Package != "" || builtin.Position != nil {
 		t.Errorf("error = %+v, want a name alone", builtin.Identifier)
 	}
 }

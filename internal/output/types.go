@@ -1,11 +1,11 @@
 package output
 
 import (
-	"go/token"
 	"go/types"
 	"strconv"
 	"strings"
 
+	"github.com/typelate/muxt/internal/source"
 	"github.com/typelate/muxt/output/schema1"
 )
 
@@ -25,12 +25,15 @@ import (
 // add no mention. Every other type is written here, so the text is never
 // TypeString's by a fallback; the guard test in types_test.go states that the
 // two agree for each kind.
-func NewType(fset *token.FileSet, t types.Type, q types.Qualifier) schema1.Type {
+//
+// pkg is the package the output describes; a mention's position is read as
+// Identifier reads it.
+func NewType(pkg source.Package, t types.Type, q types.Qualifier) schema1.Type {
 	if t == nil {
 		// What TypeString writes for a nil type.
 		return schema1.Type{Text: "<nil>"}
 	}
-	w := &typeWriter{fset: fset, qualifier: q}
+	w := &typeWriter{pkg: pkg, qualifier: q}
 	w.typ(t)
 	return schema1.Type{Text: w.text.String(), Names: w.names}
 }
@@ -38,7 +41,7 @@ func NewType(fset *token.FileSet, t types.Type, q types.Qualifier) schema1.Type 
 // typeWriter writes a type as go/types does, and records the named types it
 // writes.
 type typeWriter struct {
-	fset      *token.FileSet
+	pkg       source.Package
 	qualifier types.Qualifier
 	text      strings.Builder
 	names     []schema1.TypeName
@@ -157,7 +160,7 @@ func (w *typeWriter) typeName(obj *types.TypeName) {
 		}
 	}
 	w.text.WriteString(obj.Name())
-	w.names = append(w.names, schema1.TypeName{Identifier: Identifier(w.fset, obj), Start: start, End: w.text.Len()})
+	w.names = append(w.names, schema1.TypeName{Identifier: Identifier(w.pkg, obj), Start: start, End: w.text.Len()})
 }
 
 func (w *typeWriter) typeArguments(args *types.TypeList) {
