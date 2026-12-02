@@ -65,7 +65,7 @@ type ExternalAsset struct {
 	StartCol int
 	// Offset is the 0-based byte offset of the URL's first byte in the file.
 	Offset int
-	// EndLine is the line of the byte after the URL; an URL ends on its line.
+	// EndLine is the line of the byte after the URL; a URL ends on its line.
 	EndLine int
 	// EndCol is the column in bytes of the byte after the URL.
 	EndCol int

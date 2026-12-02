@@ -80,7 +80,9 @@ type Package struct {
 
 // Routes is the output of muxt --format json: the routes of each route set.
 type Routes struct {
-	Schema      int    `json:"schema"`
+	// Schema is Version.
+	Schema int `json:"schema"`
+	// MuxtVersion is the version of the muxt that printed the output.
 	MuxtVersion string `json:"muxt_version"`
 	// Sets has one element per templates variable of each package run, so a
 	// run over one package has one. It is never a bare array at the top.
@@ -94,17 +96,25 @@ type RouteSet struct {
 	Key string `json:"key,omitzero"`
 	// Entry names the entry of Key as packages["KEY"][i] does; it is absent
 	// with Key.
-	Entry             string     `json:"entry,omitzero"`
-	Package           Package    `json:"package"`
+	Entry string `json:"entry,omitzero"`
+	// Package is the package that holds the templates variable.
+	Package Package `json:"package"`
+	// TemplatesVariable is the package-level variable that holds the
+	// parsed templates.
 	TemplatesVariable Identifier `json:"templates_variable"`
 	// Receiver is the type the routes call methods of; it is absent when the
 	// set has none.
-	Receiver        *Identifier `json:"receiver,omitzero"`
-	ReceiverMethods []Function  `json:"receiver_methods"`
+	Receiver *Identifier `json:"receiver,omitzero"`
+	// ReceiverMethods are the methods of Receiver a template may call.
+	ReceiverMethods []Function `json:"receiver_methods"`
 	// Functions are the template functions of the set.
-	Functions     []Function     `json:"functions"`
-	Routes        []Route        `json:"routes"`
-	Overrides     []Override     `json:"overrides,omitzero"`
+	Functions []Function `json:"functions"`
+	// Routes are the templates of the set whose names are routes.
+	Routes []Route `json:"routes"`
+	// Overrides are the route names defined more than once.
+	Overrides []Override `json:"overrides,omitzero"`
+	// Configuration is the settings the set was generated with, grouped by
+	// where each came from.
 	Configuration []SettingGroup `json:"configuration"`
 }
 
@@ -122,6 +132,7 @@ type Route struct {
 // Override is a route name defined twice: the later definition replaced the
 // earlier one.
 type Override struct {
+	// Name is the template name defined twice.
 	Name string `json:"name"`
 	// Replaced is the definition that no longer serves the route.
 	Replaced Position `json:"replaced"`
@@ -136,7 +147,9 @@ type SettingGroup struct {
 	Source string `json:"source"`
 	// File is the absolute path of the muxt.json; it is absent for flags and
 	// defaults.
-	File     string    `json:"file,omitzero"`
+	File string `json:"file,omitzero"`
+	// Settings are the values the source gave, in the order muxt reports
+	// them.
 	Settings []Setting `json:"settings"`
 }
 
@@ -150,9 +163,12 @@ type Setting struct {
 
 // TemplateCalls is the output of muxt list-template-calls.
 type TemplateCalls struct {
-	Schema      int           `json:"schema"`
-	MuxtVersion string        `json:"muxt_version"`
-	Sets        []TemplateSet `json:"sets"`
+	// Schema is Version.
+	Schema int `json:"schema"`
+	// MuxtVersion is the version of the muxt that printed the output.
+	MuxtVersion string `json:"muxt_version"`
+	// Sets has one element per templates variable of each package run.
+	Sets []TemplateSet `json:"sets"`
 }
 
 // TemplateCallers is the output of muxt list-template-callers; its shape is
@@ -166,15 +182,21 @@ type TemplateSet struct {
 	Key string `json:"key,omitzero"`
 	// Entry names the entry of Key as packages["KEY"][i] does; it is absent
 	// with Key.
-	Entry             string               `json:"entry,omitzero"`
-	Package           Package              `json:"package"`
-	TemplatesVariable Identifier           `json:"templates_variable"`
-	Templates         []TemplateReferences `json:"templates"`
+	Entry string `json:"entry,omitzero"`
+	// Package is the package that holds the templates variable.
+	Package Package `json:"package"`
+	// TemplatesVariable is the package-level variable that holds the
+	// parsed templates.
+	TemplatesVariable Identifier `json:"templates_variable"`
+	// Templates are the templates of the set, each with its references.
+	Templates []TemplateReferences `json:"templates"`
 }
 
 // TemplateReferences is what one template calls, or is called by.
 type TemplateReferences struct {
-	Name       string              `json:"name"`
+	// Name is the template the references belong to.
+	Name string `json:"name"`
+	// References are the places that call it, or that it calls.
 	References []TemplateReference `json:"references"`
 }
 
@@ -183,7 +205,8 @@ type TemplateReference struct {
 	// Name is the template the reference names.
 	Name string `json:"name"`
 	// Kind is "template" or "execute_template".
-	Kind     string   `json:"kind"`
+	Kind string `json:"kind"`
+	// Position is the place of the reference.
 	Position Position `json:"position"`
 	// Data is the type the template is given; it is absent when muxt does
 	// not know it.
@@ -192,12 +215,16 @@ type TemplateReference struct {
 
 // Module is the output of muxt explore-module.
 type Module struct {
-	Schema      int    `json:"schema"`
+	// Schema is Version.
+	Schema int `json:"schema"`
+	// MuxtVersion is the version of the muxt that printed the output.
 	MuxtVersion string `json:"muxt_version"`
 	// Path is the module path.
 	Path string `json:"path"`
 	// Dir is the absolute directory of the module.
-	Dir      string          `json:"dir"`
+	Dir string `json:"dir"`
+	// Packages are the packages of the module that hold a generated routes
+	// file.
 	Packages []ModulePackage `json:"packages"`
 }
 
@@ -205,38 +232,59 @@ type Module struct {
 type ModulePackage struct {
 	Package
 	// GeneratedBy is the muxt version recorded in the generated file.
-	GeneratedBy    string          `json:"generated_by,omitzero"`
-	Config         PackageConfig   `json:"config"`
-	Commands       PackageCommands `json:"commands"`
+	GeneratedBy string `json:"generated_by,omitzero"`
+	// Config is what the generated file says it was generated with.
+	Config PackageConfig `json:"config"`
+	// Commands are shell commands that run muxt on the package.
+	Commands PackageCommands `json:"commands"`
+	// ExternalAssets are the URLs in the package's templates that the
+	// browser fetches from another host.
 	ExternalAssets []ExternalAsset `json:"external_assets,omitzero"`
 }
 
 // PackageConfig is what the generated file says it was generated with.
 type PackageConfig struct {
-	RoutesFunction         Identifier  `json:"routes_function"`
-	ReceiverInterface      Identifier  `json:"receiver_interface"`
-	Receiver               *Identifier `json:"receiver,omitzero"`
-	TemplateRoutePathsType Identifier  `json:"template_route_paths_type"`
-	OutputHTMX             bool        `json:"output_htmx,omitzero"`
-	OutputDatastar         bool        `json:"output_datastar,omitzero"`
-	Logger                 bool        `json:"logger,omitzero"`
-	PathPrefix             bool        `json:"path_prefix,omitzero"`
-	Middleware             bool        `json:"middleware,omitzero"`
+	// RoutesFunction is the function that registers the routes.
+	RoutesFunction Identifier `json:"routes_function"`
+	// ReceiverInterface is the interface the routes function takes.
+	ReceiverInterface Identifier `json:"receiver_interface"`
+	// Receiver is the type the interface was generated for; it is absent when
+	// the file does not name one.
+	Receiver *Identifier `json:"receiver,omitzero"`
+	// TemplateRoutePathsType is the type whose methods build route paths.
+	TemplateRoutePathsType Identifier `json:"template_route_paths_type"`
+	// OutputHTMX is true when the file was generated with --output-htmx.
+	OutputHTMX bool `json:"output_htmx,omitzero"`
+	// OutputDatastar is true when the file was generated with
+	// --output-datastar.
+	OutputDatastar bool `json:"output_datastar,omitzero"`
+	// Logger is true when the routes function takes a logger.
+	Logger bool `json:"logger,omitzero"`
+	// PathPrefix is true when the routes function takes a path prefix.
+	PathPrefix bool `json:"path_prefix,omitzero"`
+	// Middleware is true when the routes function takes middleware.
+	Middleware bool `json:"middleware,omitzero"`
 }
 
 // PackageCommands is a shell command for each muxt command that takes the
 // package, each beginning with muxt -C and the package's directory.
 type PackageCommands struct {
+	// ListRoutes lists the package's routes.
 	ListRoutes string `json:"list_routes"`
-	Calls      string `json:"calls"`
-	Callers    string `json:"callers"`
-	Check      string `json:"check"`
-	Generate   string `json:"generate"`
+	// Calls lists what each template calls.
+	Calls string `json:"calls"`
+	// Callers lists what calls each template.
+	Callers string `json:"callers"`
+	// Check type checks the templates.
+	Check string `json:"check"`
+	// Generate regenerates the routes file.
+	Generate string `json:"generate"`
 }
 
 // ExternalAsset is a URL in a package's files that the browser fetches from
 // another host.
 type ExternalAsset struct {
+	// URL is the address as written in the file.
 	URL string `json:"url"`
 	// Position covers the URL, from its first byte to the byte after it.
 	Position Position `json:"position"`
@@ -244,97 +292,140 @@ type ExternalAsset struct {
 
 // Mutations is the output of muxt test-template-mutations.
 type Mutations struct {
-	Schema      int    `json:"schema"`
+	// Schema is Version.
+	Schema int `json:"schema"`
+	// MuxtVersion is the version of the muxt that printed the output.
 	MuxtVersion string `json:"muxt_version"`
 	// Baseline is absent when the run did not run the tests unmutated.
 	Baseline Baseline `json:"baseline,omitzero"`
-	DryRun   bool     `json:"dry_run"`
-	Seed     uint64   `json:"seed"`
+	// DryRun is true when the run listed the mutants without running tests.
+	DryRun bool `json:"dry_run"`
+	// Seed is the seed that chose the order of the mutants.
+	Seed uint64 `json:"seed"`
 	// Templates is the number of templates mutated.
-	Templates  int `json:"templates"`
+	Templates int `json:"templates"`
+	// Complexity is the number of mutable nodes in those templates.
 	Complexity int `json:"complexity"`
-	Total      int `json:"total"`
-	Killed     int `json:"killed"`
+	// Total is the number of mutants.
+	Total int `json:"total"`
+	// Killed is the number of mutants a test failed on.
+	Killed int `json:"killed"`
 	// Flaky counts the kills that did not repeat.
-	Flaky   int       `json:"flaky,omitzero"`
-	Missed  int       `json:"missed"`
-	Skipped int       `json:"skipped"`
-	Groups  []Group   `json:"groups"`
+	Flaky int `json:"flaky,omitzero"`
+	// Missed is the number of mutants every test passed on.
+	Missed int `json:"missed"`
+	// Skipped is the number of mutants that were not run.
+	Skipped int `json:"skipped"`
+	// Groups are the templates, grouped by the call site that executes them.
+	Groups []Group `json:"groups"`
+	// Trimmed are the templates left out of a group because another group
+	// mutates them.
 	Trimmed []Trimmed `json:"trimmed"`
 	// Diff is the revision comparison the run was limited to.
-	Diff      string `json:"diff,omitzero"`
+	Diff string `json:"diff,omitzero"`
+	// DiffError is why the comparison could not be made.
 	DiffError string `json:"diff_error,omitzero"`
 	// Unchanged are the templates --diff left out.
 	Unchanged []Unchanged `json:"unchanged,omitzero"`
 	// CoverageKnown is whether the run knew which nodes the tests reach.
-	CoverageKnown bool        `json:"coverage_known,omitzero"`
-	Unreached     []Unreached `json:"unreached,omitzero"`
+	CoverageKnown bool `json:"coverage_known,omitzero"`
+	// Unreached are the mutants of nodes no test reaches.
+	Unreached []Unreached `json:"unreached,omitzero"`
 	// IncludeUncoveredNodes is whether the run mutated nodes no test reaches.
-	IncludeUncoveredNodes bool   `json:"include_uncovered_nodes,omitzero"`
-	Note                  string `json:"note,omitzero"`
+	IncludeUncoveredNodes bool `json:"include_uncovered_nodes,omitzero"`
+	// Note is a sentence about the run that the numbers do not carry.
+	Note string `json:"note,omitzero"`
 }
 
 // Baseline is the unmutated run of the tests.
 type Baseline struct {
-	Passed  bool    `json:"passed"`
+	// Passed is whether the tests passed unmutated.
+	Passed bool `json:"passed"`
+	// Seconds is how long the run took.
 	Seconds float64 `json:"seconds,omitzero"`
 }
 
 // Unchanged is a template --diff did not mutate.
 type Unchanged struct {
+	// Template is the template name.
 	Template string `json:"template"`
 	// File is the absolute path of the file that holds the template.
-	File     string `json:"file"`
-	DataType Type   `json:"data_type"`
+	File string `json:"file"`
+	// DataType is the type the template is given.
+	DataType Type `json:"data_type"`
 }
 
 // Group is the templates one call site executes.
 type Group struct {
-	CallSite  Position         `json:"call_site"`
-	Entry     string           `json:"entry"`
-	DataType  Type             `json:"data_type"`
+	// CallSite is the ExecuteTemplate call.
+	CallSite Position `json:"call_site"`
+	// Entry is the template the call executes.
+	Entry string `json:"entry"`
+	// DataType is the type the call gives the template.
+	DataType Type `json:"data_type"`
+	// Templates are the templates the call reaches.
 	Templates []TemplateReport `json:"templates"`
 }
 
 // TemplateReport is the mutations of one template.
 type TemplateReport struct {
+	// Template is the template name.
 	Template string `json:"template"`
 	// File is the absolute path of the file that holds the template.
-	File            string   `json:"file"`
-	DataType        Type     `json:"data_type"`
-	ViaTemplateCall bool     `json:"via_template_call"`
-	Complexity      int      `json:"complexity"`
-	Results         []Result `json:"results"`
+	File string `json:"file"`
+	// DataType is the type the template is given.
+	DataType Type `json:"data_type"`
+	// ViaTemplateCall is true when the call site reaches the template
+	// through a {{template}} action, not directly.
+	ViaTemplateCall bool `json:"via_template_call"`
+	// Complexity is the number of mutable nodes in the template.
+	Complexity int `json:"complexity"`
+	// Results are the mutants of the template.
+	Results []Result `json:"results"`
 }
 
 // Result is what happened to one mutant.
 type Result struct {
 	// Status is KILL, MISS or another status the test run gave; its values
 	// are data, not keys.
-	Status   string   `json:"status"`
-	Operator string   `json:"operator"`
+	Status string `json:"status"`
+	// Operator is the kind of change the mutant makes.
+	Operator string `json:"operator"`
+	// Position is the node the mutant changes.
 	Position Position `json:"position"`
-	Original string   `json:"original"`
-	Mutated  string   `json:"mutated"`
-	Reason   string   `json:"reason,omitzero"`
-	Seconds  float64  `json:"seconds,omitzero"`
+	// Original is the text of the node.
+	Original string `json:"original"`
+	// Mutated is the text the mutant puts in its place.
+	Mutated string `json:"mutated"`
+	// Reason is why the mutant was skipped or failed to run.
+	Reason string `json:"reason,omitzero"`
+	// Seconds is how long the mutant's test run took.
+	Seconds float64 `json:"seconds,omitzero"`
 }
 
 // Trimmed is a template a call site would have repeated, left out because
 // another call site already mutates it.
 type Trimmed struct {
-	CallSite    Position `json:"call_site"`
-	Template    string   `json:"template"`
-	DataType    Type     `json:"data_type"`
+	// CallSite is the call site the template was left out of.
+	CallSite Position `json:"call_site"`
+	// Template is the template name.
+	Template string `json:"template"`
+	// DataType is the type the template is given.
+	DataType Type `json:"data_type"`
+	// FirstSeenAt is the call site that mutates it.
 	FirstSeenAt Position `json:"first_seen_at"`
 }
 
 // Unreached is a mutant of a node no test reaches.
 type Unreached struct {
+	// Template is the template name.
 	Template string `json:"template"`
 	// File is the absolute path of the file that holds the template.
-	File     string   `json:"file"`
+	File string `json:"file"`
+	// Position is the node the mutant changes.
 	Position Position `json:"position"`
-	Operator string   `json:"operator"`
-	Mutated  string   `json:"mutated"`
+	// Operator is the kind of change the mutant makes.
+	Operator string `json:"operator"`
+	// Mutated is the text the mutant puts in its place.
+	Mutated string `json:"mutated"`
 }

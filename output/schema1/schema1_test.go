@@ -58,6 +58,35 @@ func TestEveryExportedTypeHasADocComment(t *testing.T) {
 	}
 }
 
+// TestEveryExportedFieldHasADocComment keeps the generated reference page
+// from printing a member with no description.
+func TestEveryExportedFieldHasADocComment(t *testing.T) {
+	for _, decl := range parseSource(t).Decls {
+		gen, ok := decl.(*ast.GenDecl)
+		if !ok {
+			continue
+		}
+		for _, spec := range gen.Specs {
+			ts, ok := spec.(*ast.TypeSpec)
+			if !ok {
+				continue
+			}
+			st, ok := ts.Type.(*ast.StructType)
+			if !ok {
+				continue
+			}
+			for _, field := range st.Fields.List {
+				if len(field.Names) == 0 {
+					continue // embedded: documented where its type is declared
+				}
+				if field.Doc == nil {
+					t.Errorf("%s.%s has no doc comment", ts.Name.Name, field.Names[0].Name)
+				}
+			}
+		}
+	}
+}
+
 func TestEveryKeyIsSnakeCase(t *testing.T) {
 	snakeCase := regexp.MustCompile(`^[a-z][a-z0-9]*(_[a-z0-9]+)*$`)
 	jsonTag := regexp.MustCompile(`json:"([^",]*)`)
