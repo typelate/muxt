@@ -48,27 +48,32 @@ func TestScanGeneratedHeaders(t *testing.T) {
 			args:        []string{"--output-htmx"},
 			command:     "--output-htmx",
 			muxtVersion: "v1.0.0",
+			files:       []string{filepath.Join(dir, "a_routes.go")},
 		},
 		{
 			dir:     dir,
 			args:    []string{"--logger"},
 			command: "--logger",
+			files:   []string{filepath.Join(dir, "b_routes.go")},
 		},
 		{
 			dir:         filepath.Join(dir, "crlf"),
 			args:        []string{"--output-htmx"},
 			command:     "--output-htmx",
 			muxtVersion: "v2.0.0",
+			files:       []string{filepath.Join(dir, "crlf", "routes.go")},
 		},
 		{
 			dir:     filepath.Join(dir, "multi"),
 			args:    []string{"--output-multiple-files"},
 			command: "--output-multiple-files",
+			files:   []string{filepath.Join(dir, "multi", "a_gen.go"), filepath.Join(dir, "multi", "b_gen.go")},
 		},
 		{
 			dir:     filepath.Join(dir, "nested", "deep"),
 			args:    []string{"--use-receiver-type=T"},
 			command: "--use-receiver-type=T",
+			files:   []string{filepath.Join(dir, "nested", "deep", "routes.go")},
 		},
 	}, got, "one entry per command line in a directory, in directory and file order, CRLF line endings are read, and skipped directories are not walked")
 
@@ -87,7 +92,7 @@ func TestScanGeneratedHeadersReadsALongHeader(t *testing.T) {
 	got, err := scanGeneratedHeaders(dir)
 	require.NoError(t, err)
 	assert.Equal(t, []headerEntry{
-		{dir: dir, args: []string{long}, command: long, muxtVersion: "v1.0.0"},
+		{dir: dir, args: []string{long}, command: long, muxtVersion: "v1.0.0", files: []string{filepath.Join(dir, "routes.go")}},
 	}, got)
 }
 

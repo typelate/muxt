@@ -92,6 +92,10 @@ type headerEntry struct {
 	args        []string
 	command     string // raw args string from the header comment
 	muxtVersion string
+	// files are the generated files of the directory that carry this header,
+	// in the order of their names: --output-multiple-files shares one header
+	// among several.
+	files []string
 }
 
 // Entry is what the muxt.json says about a directory.
@@ -183,7 +187,7 @@ func listModule(workingDirectory string) (goModule, error) {
 func scanGeneratedHeaders(moduleDir string) ([]headerEntry, error) {
 	type headerKey struct{ dir, command string }
 	var entries []headerEntry
-	seen := map[headerKey]bool{}
+	seen := map[headerKey]int{}
 	err := filepath.WalkDir(moduleDir, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -204,10 +208,13 @@ func scanGeneratedHeaders(moduleDir string) ([]headerEntry, error) {
 			return err
 		}
 		dir := filepath.Dir(path)
-		if key := (headerKey{dir: dir, command: parsed.Command}); !seen[key] {
-			seen[key] = true
-			entries = append(entries, headerEntry{dir: dir, args: parsed.Args(), command: parsed.Command, muxtVersion: parsed.Version})
+		key := headerKey{dir: dir, command: parsed.Command}
+		if i, ok := seen[key]; ok {
+			entries[i].files = append(entries[i].files, path)
+			return nil
 		}
+		seen[key] = len(entries)
+		entries = append(entries, headerEntry{dir: dir, args: parsed.Args(), command: parsed.Command, muxtVersion: parsed.Version, files: []string{path}})
 		return nil
 	})
 	if err != nil {
