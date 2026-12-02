@@ -2,7 +2,6 @@ package cli
 
 import (
 	"bytes"
-	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
@@ -18,6 +17,7 @@ import (
 	"github.com/typelate/muxt/internal/analysis"
 	"github.com/typelate/muxt/internal/composite"
 	"github.com/typelate/muxt/internal/load"
+	"github.com/typelate/muxt/output/schema1"
 )
 
 // routesJobsOf runs commandLine in wd with a runner that records the jobs
@@ -142,15 +142,16 @@ func listWithLoader(t *testing.T, dir string, args ...string) (stdout string, lo
 		return load.InDirectories(root, dirs, patterns)
 	}
 	var out bytes.Buffer
-	err = commands(dir, args, func(string) string { return "" }, func() (string, bool) { return "v1.2.3", true }, strings.NewReader(""), &out, &bytes.Buffer{}, runners{
-		routes: routesRunner(counting),
+	version := func() (string, bool) { return "v1.2.3", true }
+	err = commands(dir, args, func(string) string { return "" }, version, strings.NewReader(""), &out, &bytes.Buffer{}, runners{
+		routes: routesRunner(counting, version),
 	})
 	return out.String(), loads, err
 }
 
 // TestRoutesPrintsConfigurationBeforeRoutes states that bare muxt writes the
-// Configuration section before Template Routes, and with --format json adds a
-// Configuration member to the listing, keeping the members it had.
+// Configuration section before Template Routes, and with --format json gives
+// the set a configuration beside its routes.
 func TestRoutesPrintsConfigurationBeforeRoutes(t *testing.T) {
 	if testing.Short() {
 		t.Skip("loads packages with the go command")
@@ -163,23 +164,12 @@ func TestRoutesPrintsConfigurationBeforeRoutes(t *testing.T) {
 
 	asJSON, _, err := listWithLoader(t, dir, "--format", "json")
 	require.NoError(t, err, "muxt --format json")
-	var listings []struct {
-		Key           string
-		Definitions   []struct{ String string }
-		Configuration []struct {
-			Source   string
-			Settings []struct {
-				Key   string
-				Value any
-			}
-		}
-	}
-	require.NoError(t, json.Unmarshal([]byte(asJSON), &listings), "output:\n%s", asJSON)
-	require.Len(t, listings, 1, "one entry is an array of one:\n%s", asJSON)
-	listing := listings[0]
+	sets := jsonContract[schema1.Routes](t, asJSON).Sets
+	require.Len(t, sets, 1, "one entry is one set:\n%s", asJSON)
+	listing := sets[0]
 	assert.Equal(t, "example.com/m", listing.Key, "key")
-	require.Len(t, listing.Definitions, 1, "definitions")
-	assert.Equal(t, "GET /Root RootPage()", listing.Definitions[0].String, "definition")
+	require.Len(t, listing.Routes, 1, "routes")
+	assert.Equal(t, "GET /Root RootPage()", listing.Routes[0].Name, "route")
 	values := make(map[string]any)
 	for _, group := range listing.Configuration {
 		for _, s := range group.Settings {
@@ -207,10 +197,11 @@ func TestRoutesConfigurationGroupsEntrySettings(t *testing.T) {
 	assert.Equal(t, 1, strings.Count(text, "\"use_receiver_type\":"), "lines for use_receiver_type")
 }
 
-// TestRoutesConfigurationJSONNamesMuxtJSONFile states that with --format json
-// the two muxt.json groups hold the file's path in File, and their Source is the
-// packages key or package_defaults without it, while the defaults group has no File.
-func TestRoutesConfigurationJSONNamesMuxtJSONFile(t *testing.T) {
+// TestRoutesConfigurationNamesMuxtJSONFile states that the two muxt.json groups
+// of the report, which --format json prints, hold the file's path in File, and
+// their Source is the packages key or package_defaults without it, while the
+// defaults group has no File.
+func TestRoutesConfigurationNamesMuxtJSONFile(t *testing.T) {
 	parent := moduleDir(t)
 	workspace := filepath.Join(parent, "workspace")
 	require.NoError(t, os.Mkdir(workspace, 0o755))
@@ -219,11 +210,10 @@ func TestRoutesConfigurationJSONNamesMuxtJSONFile(t *testing.T) {
 	require.NoError(t, err, "muxt")
 	require.NotEmpty(t, jobs, "jobs")
 
-	data, err := json.Marshal(jobs[0].Report)
-	require.NoError(t, err, "marshaling the report")
-
 	var groups []struct{ Source, File string }
-	require.NoError(t, json.Unmarshal(data, &groups), "groups:\n%s", data)
+	for _, group := range jobs[0].Report {
+		groups = append(groups, struct{ Source, File string }{group.Source, group.File})
+	}
 	want := []struct{ Source, File string }{
 		{Source: `packages["example.com/m/workspace"][0]`, File: filepath.Join(parent, composite.FileName)},
 		{Source: "package_defaults", File: filepath.Join(parent, composite.FileName)},
@@ -415,8 +405,8 @@ func TestRoutesConfigurationGroupsFlags(t *testing.T) {
 }
 
 // TestRoutesJSONNamesEachEntry states that with --format json a listing over
-// several entries gives each listing a Key member holding its packages key, and
-// a listing over one package has none.
+// several entries gives each set a key holding its packages key, and a
+// listing over one package has none.
 func TestRoutesJSONNamesEachEntry(t *testing.T) {
 	if testing.Short() {
 		t.Skip("loads packages with the go command")
@@ -425,17 +415,9 @@ func TestRoutesJSONNamesEachEntry(t *testing.T) {
 		t.Helper()
 		stdout, _, err := listWithLoader(t, dir, "--format", "json")
 		require.NoError(t, err, "muxt --format json")
-		var listings []struct{ Key string }
-		if strings.HasPrefix(stdout, "[") {
-			require.NoError(t, json.Unmarshal([]byte(stdout), &listings), "output:\n%s", stdout)
-		} else {
-			var listing struct{ Key string }
-			require.NoError(t, json.Unmarshal([]byte(stdout), &listing), "output:\n%s", stdout)
-			listings = append(listings, listing)
-		}
 		var keys []string
-		for _, listing := range listings {
-			keys = append(keys, listing.Key)
+		for _, set := range jsonContract[schema1.Routes](t, stdout).Sets {
+			keys = append(keys, set.Key)
 		}
 		return keys
 	}
@@ -446,8 +428,8 @@ func TestRoutesJSONNamesEachEntry(t *testing.T) {
 }
 
 // TestRoutesJSONTellsSetsOfOneKeyApart states that with --format json a
-// listing over two sets of one key gives each object a Key member holding the
-// key and the set's output file, so a reader can tell the objects apart.
+// listing over two sets of one key gives each set the key and the place of its
+// entry, so a reader can tell the sets apart.
 func TestRoutesJSONTellsSetsOfOneKeyApart(t *testing.T) {
 	if testing.Short() {
 		t.Skip("loads packages with the go command")
@@ -459,20 +441,21 @@ func TestRoutesJSONTellsSetsOfOneKeyApart(t *testing.T) {
 			stdout, _, err := listWithLoader(t, dir, "--format", "json")
 
 			require.NoError(t, err, "muxt --format json")
-			var listings []struct{ Key string }
-			require.NoError(t, json.Unmarshal([]byte(stdout), &listings), "output:\n%s", stdout)
-			var keys []string
-			for _, listing := range listings {
-				keys = append(keys, listing.Key)
+			var keys, entries []string
+			for _, set := range jsonContract[schema1.Routes](t, stdout).Sets {
+				keys = append(keys, set.Key)
+				entries = append(entries, set.Entry)
 			}
-			assert.Equal(t, []string{tt.place.Key() + " (routes_public.go)", tt.place.Key() + " (routes_admin.go)"}, keys, "keys")
+			key := tt.place.Key()
+			assert.Equal(t, []string{key, key}, keys, "keys")
+			assert.Equal(t, []string{`packages["` + key + `"][0]`, `packages["` + key + `"][1]`}, entries, "entries")
 		})
 	}
 }
 
 // TestRoutesJSONOverSeveralEntriesIsOneDocument states that with --format json
-// a listing over several entries is one JSON array holding each package's
-// object in import order, and a listing over one package is the object alone.
+// a listing over several entries is one object holding each package's set in
+// import order, and a listing over one package is the same object with one set.
 func TestRoutesJSONOverSeveralEntriesIsOneDocument(t *testing.T) {
 	if testing.Short() {
 		t.Skip("loads packages with the go command")
@@ -481,13 +464,11 @@ func TestRoutesJSONOverSeveralEntriesIsOneDocument(t *testing.T) {
 
 	stdout, _, err := listWithLoader(t, dir, "--format", "json")
 	require.NoError(t, err, "muxt --format json")
-	var several []struct{ Key string }
-	require.NoError(t, json.Unmarshal([]byte(stdout), &several), "output:\n%s", stdout)
+	several := jsonContract[schema1.Routes](t, stdout).Sets
 	require.Len(t, several, 2, "output:\n%s", stdout)
 	assert.Equal(t, []string{testModule, testModule + "/workspace"}, []string{several[0].Key, several[1].Key}, "keys")
 
 	stdout, _, err = listWithLoader(t, filepath.Join(dir, "workspace"), "--format", "json")
 	require.NoError(t, err, "muxt --format json in one package")
-	var one struct{ Key string }
-	require.NoError(t, json.Unmarshal([]byte(stdout), &one), "output:\n%s", stdout)
+	assert.Len(t, jsonContract[schema1.Routes](t, stdout).Sets, 1, "sets over one package")
 }

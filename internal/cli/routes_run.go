@@ -1,13 +1,12 @@
 package cli
 
 import (
-	"io"
-
 	"github.com/spf13/cobra"
 
 	"github.com/typelate/muxt/internal/analysis"
 	"github.com/typelate/muxt/internal/generate"
 	"github.com/typelate/muxt/internal/load"
+	"github.com/typelate/muxt/internal/output"
 )
 
 // routesJob is one package directory the route listing reads. It is a
@@ -64,27 +63,22 @@ func rootSpec(flagConfig analysis.DefinitionsConfiguration, settings []setting, 
 }
 
 // routesRunner lists jobs from one load, a package after the packages it
-// imports.
-func routesRunner(loadPackages packageLoader) func(*cobra.Command, []routesJob) error {
+// imports. version is the muxt version a JSON output states.
+func routesRunner(loadPackages packageLoader, version func() (string, bool)) func(*cobra.Command, []routesJob) error {
 	return func(cmd *cobra.Command, jobs []routesJob) error {
 		packageJobs := make([]setRun, len(jobs))
 		for i, job := range jobs {
 			packageJobs[i] = job.setRun
 		}
-		var (
-			asJSON, formatKnown bool
-			// In a keyed run JSON is one array, not a value per package.
-			collected []io.WriterTo
-		)
-		err := runSets(cmd, loadPackages, packageJobs, jobVisitor{
+		asJSON, err := isJSON(cmd)
+		if err != nil {
+			return err
+		}
+		// With --format json the run is one object, written once every
+		// package has been listed.
+		var sets []output.RouteSet
+		err = runSets(cmd, loadPackages, packageJobs, jobVisitor{
 			Visit: func(i int, job setRun, l *load.Loaded, keyed bool) (bool, error) {
-				if !formatKnown {
-					var err error
-					if asJSON, err = isJSON(cmd); err != nil {
-						return false, err
-					}
-					formatKnown = true
-				}
 				config := jobs[i].definitions()
 				pkg, receiver, err := l.PackageWithReceiver(job.Config.OutputDirectory(job.Dir), load.ReceiverName{Package: config.ReceiverPackage, Type: config.ReceiverType}, config.TemplatesVariables)
 				if err != nil {
@@ -100,13 +94,17 @@ func routesRunner(loadPackages packageLoader) func(*cobra.Command, []routesJob) 
 					return false, err
 				}
 				for n, result := range results {
-					listing := routesListing{Routes: result, Configuration: jobs[i].Report, printConfiguration: n == 0}
-					if keyed {
-						listing.Key = job.Name()
-					}
-					if asJSON && keyed {
-						collected = append(collected, listing)
+					if asJSON {
+						set := output.RouteSet{Dir: job.Dir, Package: pkg, Routes: result, Configuration: jobs[i].Report}
+						if keyed {
+							set.Key, set.Entry = job.Key, job.Where()
+						}
+						sets = append(sets, set)
 						continue
+					}
+					listing := routesText{Routes: result, configuration: jobs[i].Report, printConfiguration: n == 0}
+					if keyed {
+						listing.key = job.Name()
 					}
 					if err := writeResult(cmd, cmd.OutOrStdout(), listing); err != nil {
 						return false, err
@@ -115,12 +113,9 @@ func routesRunner(loadPackages packageLoader) func(*cobra.Command, []routesJob) 
 				return false, nil
 			},
 		})
-		if err != nil {
+		if err != nil || !asJSON {
 			return err
 		}
-		if collected == nil {
-			return nil
-		}
-		return writeListings(cmd.OutOrStdout(), collected)
+		return writeJSON(cmd, output.Routes(metaFor(version), sets))
 	}
 }

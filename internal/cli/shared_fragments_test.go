@@ -2,7 +2,6 @@ package cli
 
 import (
 	"bytes"
-	"encoding/json/v2"
 	"fmt"
 	"os"
 	"os/exec"
@@ -12,6 +11,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/typelate/muxt/output/schema1"
 )
 
 // fragmentsModule writes the module example.com/m with a fragments package that
@@ -590,14 +591,13 @@ func TestRoutesListsOverriddenSharedNames(t *testing.T) {
 		output, err := runMuxt(t, filepath.Join(dir, "workspace"), "--format", "json")
 
 		require.NoError(t, err, "muxt: %s", output)
-		var listing struct {
-			Overrides []struct{ Name, Replaced, Kept string }
-		}
-		require.NoError(t, json.Unmarshal([]byte(output), &listing), "muxt output: %s", output)
-		require.Len(t, listing.Overrides, 1, "Overrides")
-		assert.Equal(t, "footer", listing.Overrides[0].Name, "Name")
-		assert.Equal(t, filepath.Join(dir, "fragments", "footer.gohtml")+":1:1", listing.Overrides[0].Replaced, "Replaced")
-		assert.Equal(t, filepath.Join(dir, "workspace", "page.gohtml")+":2:1", listing.Overrides[0].Kept, "Kept")
+		sets := jsonContract[schema1.Routes](t, output).Sets
+		require.Len(t, sets, 1, "sets")
+		overrides := sets[0].Overrides
+		require.Len(t, overrides, 1, "Overrides")
+		assert.Equal(t, "footer", overrides[0].Name, "Name")
+		assert.Equal(t, schema1.Position{File: filepath.Join(dir, "fragments", "footer.gohtml"), Line: 1, Column: 1}, overrides[0].Replaced, "Replaced")
+		assert.Equal(t, schema1.Position{File: filepath.Join(dir, "workspace", "page.gohtml"), Line: 2, Column: 1, Offset: len("{{define \"GET /{$} Home()\"}}{{template \"layout\" .}}{{template \"footer\" .}}{{end}}\n")}, overrides[0].Kept, "Kept")
 	})
 
 	t.Run("none", func(t *testing.T) {

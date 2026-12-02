@@ -542,9 +542,10 @@ func TestGenerateNamesMissingDirectory(t *testing.T) {
 				return &load.Loaded{}, nil
 			}
 
-			err := commands(dir, tt.args, func(string) string { return "" }, func() (string, bool) { return "v1.2.3", true }, strings.NewReader(""), new(bytes.Buffer), new(bytes.Buffer), runners{
+			version := func() (string, bool) { return "v1.2.3", true }
+			err := commands(dir, tt.args, func(string) string { return "" }, version, strings.NewReader(""), new(bytes.Buffer), new(bytes.Buffer), runners{
 				generate: generateRunner(loader),
-				routes:   routesRunner(loader),
+				routes:   routesRunner(loader, version),
 			})
 
 			want := tt.command + ": package directory: stat " + dir + ": no such file or directory"

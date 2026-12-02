@@ -1,0 +1,296 @@
+{
+	"schema": 1,
+	"muxt_version": "(devel)",
+	"sets": [
+		{
+			"key": "example.com/m/workspace",
+			"entry": "packages[\"example.com/m/workspace\"][0]",
+			"package": {
+				"path": "example.com/m/workspace",
+				"dir": "$DIR/workspace"
+			},
+			"templates_variable": {
+				"name": "templates",
+				"package": "example.com/m/workspace"
+			},
+			"receiver": {
+				"name": "Space",
+				"package": "example.com/m/workspace"
+			},
+			"receiver_methods": [
+				{
+					"name": "SpacePage",
+					"signature": {
+						"text": "func() any"
+					}
+				}
+			],
+			"functions": [],
+			"routes": [
+				{
+					"name": "GET /Space SpacePage()",
+					"position": {
+						"file": "$DIR/workspace/page.gohtml",
+						"line": 1,
+						"column": 11,
+						"offset": 10
+					},
+					"template": {
+						"file": "$DIR/workspace/page.gohtml",
+						"line": 1,
+						"column": 1,
+						"offset": 0
+					}
+				}
+			],
+			"configuration": [
+				{
+					"source": "packages[\"example.com/m/workspace\"][0]",
+					"file": "$DIR/muxt.json",
+					"settings": [
+						{
+							"key": "use_receiver_type",
+							"value": "Space"
+						}
+					]
+				},
+				{
+					"source": "defaults",
+					"settings": [
+						{
+							"key": "input_static_assets_directory",
+							"value": ""
+						},
+						{
+							"key": "output_datastar",
+							"value": false
+						},
+						{
+							"key": "output_exported_default_identifiers",
+							"value": true
+						},
+						{
+							"key": "output_file",
+							"value": "template_routes.go"
+						},
+						{
+							"key": "output_htmx",
+							"value": false
+						},
+						{
+							"key": "output_multipart_max_memory",
+							"value": "32 MiB"
+						},
+						{
+							"key": "output_multiple_files",
+							"value": false
+						},
+						{
+							"key": "output_muxt_version",
+							"value": true
+						},
+						{
+							"key": "output_receiver_interface",
+							"value": "RoutesReceiver"
+						},
+						{
+							"key": "output_routes_func",
+							"value": "TemplateRoutes"
+						},
+						{
+							"key": "output_routes_func_with_logger_param",
+							"value": false
+						},
+						{
+							"key": "output_routes_func_with_middleware_param",
+							"value": false
+						},
+						{
+							"key": "output_routes_func_with_path_prefix_param",
+							"value": false
+						},
+						{
+							"key": "output_sse_template_data_type",
+							"value": "SSETemplateData"
+						},
+						{
+							"key": "output_static_assets_path",
+							"value": ""
+						},
+						{
+							"key": "output_template_data_type",
+							"value": "TemplateData"
+						},
+						{
+							"key": "output_template_route_builder_type",
+							"value": "TemplateRouteBuilder"
+						},
+						{
+							"key": "output_template_route_paths_type",
+							"value": "TemplateRoutePaths"
+						},
+						{
+							"key": "output_template_route_type",
+							"value": "TemplateRoute"
+						},
+						{
+							"key": "use_receiver_type_package",
+							"value": ""
+						},
+						{
+							"key": "use_templates_variable",
+							"value": [
+								"templates"
+							]
+						}
+					]
+				}
+			]
+		},
+		{
+			"key": "example.com/m",
+			"entry": "packages[\"example.com/m\"][0]",
+			"package": {
+				"path": "example.com/m",
+				"dir": "$DIR"
+			},
+			"templates_variable": {
+				"name": "templates",
+				"package": "example.com/m"
+			},
+			"receiver": {
+				"name": "Root",
+				"package": "example.com/m"
+			},
+			"receiver_methods": [
+				{
+					"name": "RootPage",
+					"signature": {
+						"text": "func() any"
+					}
+				}
+			],
+			"functions": [],
+			"routes": [
+				{
+					"name": "GET /Root RootPage()",
+					"position": {
+						"file": "$DIR/page.gohtml",
+						"line": 1,
+						"column": 11,
+						"offset": 10
+					},
+					"template": {
+						"file": "$DIR/page.gohtml",
+						"line": 1,
+						"column": 1,
+						"offset": 0
+					}
+				}
+			],
+			"configuration": [
+				{
+					"source": "packages[\"example.com/m\"][0]",
+					"file": "$DIR/muxt.json",
+					"settings": [
+						{
+							"key": "use_receiver_type",
+							"value": "Root"
+						}
+					]
+				},
+				{
+					"source": "defaults",
+					"settings": [
+						{
+							"key": "input_static_assets_directory",
+							"value": ""
+						},
+						{
+							"key": "output_datastar",
+							"value": false
+						},
+						{
+							"key": "output_exported_default_identifiers",
+							"value": true
+						},
+						{
+							"key": "output_file",
+							"value": "template_routes.go"
+						},
+						{
+							"key": "output_htmx",
+							"value": false
+						},
+						{
+							"key": "output_multipart_max_memory",
+							"value": "32 MiB"
+						},
+						{
+							"key": "output_multiple_files",
+							"value": false
+						},
+						{
+							"key": "output_muxt_version",
+							"value": true
+						},
+						{
+							"key": "output_receiver_interface",
+							"value": "RoutesReceiver"
+						},
+						{
+							"key": "output_routes_func",
+							"value": "TemplateRoutes"
+						},
+						{
+							"key": "output_routes_func_with_logger_param",
+							"value": false
+						},
+						{
+							"key": "output_routes_func_with_middleware_param",
+							"value": false
+						},
+						{
+							"key": "output_routes_func_with_path_prefix_param",
+							"value": false
+						},
+						{
+							"key": "output_sse_template_data_type",
+							"value": "SSETemplateData"
+						},
+						{
+							"key": "output_static_assets_path",
+							"value": ""
+						},
+						{
+							"key": "output_template_data_type",
+							"value": "TemplateData"
+						},
+						{
+							"key": "output_template_route_builder_type",
+							"value": "TemplateRouteBuilder"
+						},
+						{
+							"key": "output_template_route_paths_type",
+							"value": "TemplateRoutePaths"
+						},
+						{
+							"key": "output_template_route_type",
+							"value": "TemplateRoute"
+						},
+						{
+							"key": "use_receiver_type_package",
+							"value": ""
+						},
+						{
+							"key": "use_templates_variable",
+							"value": [
+								"templates"
+							]
+						}
+					]
+				}
+			]
+		}
+	]
+}

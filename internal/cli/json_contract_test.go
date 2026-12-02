@@ -63,6 +63,14 @@ func requireAbsolutePaths(t *testing.T, where string, node any) {
 	}
 }
 
+// requireSameFile fails unless got names the file want does: a path through a
+// symlink, such as /var on macOS, and its target are one file.
+func requireSameFile(t *testing.T, want, got string, msg ...any) {
+	t.Helper()
+	assert.Equal(t, resolvedDir(t, filepath.Dir(want)), resolvedDir(t, filepath.Dir(got)), msg...)
+	assert.Equal(t, filepath.Base(want), filepath.Base(got), msg...)
+}
+
 // goldenJSON compares stdout with the golden at testdata/json/name.json after
 // the directory of the fixture became $DIR, so a golden holds no machine path.
 func goldenJSON(t *testing.T, name, dir, stdout string) {
@@ -194,6 +202,102 @@ func TestJSONContract(t *testing.T) {
 			goldenJSON(t, command+"-two-variables", wd, stdout)
 		})
 	}
+
+	t.Run("muxt", func(t *testing.T) {
+		if testing.Short() {
+			t.Skip("loads packages with the go command")
+		}
+		wd := newModule(t)
+
+		stdout, _, err := execute(t, wd, "--use-receiver-type=Server", "--format", "json")
+		require.NoError(t, err, "muxt --format json")
+
+		got := jsonContract[schema1.Routes](t, stdout)
+		assert.Equal(t, schema1.Version, got.Schema, "schema")
+		assert.NotEmpty(t, got.MuxtVersion, "muxt_version")
+		require.Len(t, got.Sets, 1, "a run over one package has one set")
+		set := got.Sets[0]
+		assert.Empty(t, set.Key, "key of a run that read no muxt.json")
+		assert.Equal(t, schema1.Package{Path: "example.com", Dir: wd}, set.Package, "package")
+		assert.Equal(t, "templates", set.TemplatesVariable.Name, "templates_variable")
+		require.NotNil(t, set.Receiver, "receiver")
+		assert.Equal(t, schema1.Identifier{Name: "Server", Package: "example.com"}, *set.Receiver, "receiver")
+		require.Len(t, set.ReceiverMethods, 1, "receiver_methods")
+		assert.Equal(t, "Home", set.ReceiverMethods[0].Name, "receiver method")
+		assert.Equal(t, "func() any", set.ReceiverMethods[0].Signature.Text, "receiver method signature")
+		require.Len(t, set.Routes, 1, "routes")
+		assert.Equal(t, "GET / Home()", set.Routes[0].Name, "route name, without a separator or source text")
+		requireSameFile(t, filepath.Join(wd, "old.gohtml"), set.Routes[0].Position.File, "route position file")
+		assert.NotEmpty(t, set.Configuration, "configuration")
+		goldenJSON(t, "muxt", wd, stdout)
+	})
+
+	t.Run("muxt over several entries", func(t *testing.T) {
+		if testing.Short() {
+			t.Skip("loads packages with the go command")
+		}
+		dir := generatedEntryModule(t, map[string]string{".": "Root", "workspace": "Space"}, map[string][]string{".": {"workspace"}})
+
+		stdout, _, err := execute(t, dir, "--format", "json")
+		require.NoError(t, err, "muxt --format json")
+
+		got := jsonContract[schema1.Routes](t, stdout)
+		require.Len(t, got.Sets, 2, "a set per entry")
+		assert.Equal(t, []string{testModule + "/workspace", testModule}, []string{got.Sets[0].Key, got.Sets[1].Key}, "keys")
+		assert.Equal(t, []string{`packages["example.com/m/workspace"][0]`, `packages["example.com/m"][0]`}, []string{got.Sets[0].Entry, got.Sets[1].Entry}, "entries")
+		for _, set := range got.Sets {
+			require.NotEmpty(t, set.Configuration, "%s configuration", set.Key)
+			requireSameFile(t, filepath.Join(dir, "muxt.json"), set.Configuration[0].File, "%s muxt.json", set.Key)
+		}
+		goldenJSON(t, "muxt-entries", dir, stdout)
+	})
+
+	t.Run("muxt over two templates variables", func(t *testing.T) {
+		if testing.Short() {
+			t.Skip("loads packages with the go command")
+		}
+		wd := twoVariableModule(t)
+
+		stdout, _, err := execute(t, wd, "--use-templates-variable=adminTemplates", "--use-templates-variable=publicTemplates", "--format", "json")
+		require.NoError(t, err, "muxt --format json")
+
+		got := jsonContract[schema1.Routes](t, stdout)
+		require.Len(t, got.Sets, 2, "a set per templates variable")
+		assert.Equal(t, []string{"adminTemplates", "publicTemplates"}, []string{got.Sets[0].TemplatesVariable.Name, got.Sets[1].TemplatesVariable.Name}, "templates variables")
+		var lists int
+		for _, group := range got.Sets[0].Configuration {
+			for _, setting := range group.Settings {
+				if values, ok := setting.Value.([]any); ok {
+					lists++
+					assert.Equal(t, []any{"adminTemplates", "publicTemplates"}, values, "%s is a list of strings", setting.Key)
+				}
+			}
+		}
+		assert.Equal(t, 1, lists, "list settings")
+		goldenJSON(t, "muxt-two-variables", wd, stdout)
+	})
+
+	t.Run("muxt with an overridden template", func(t *testing.T) {
+		if testing.Short() {
+			t.Skip("loads packages with the go command")
+		}
+		dir := overriddenFooter(t, false)
+
+		stdout, _, err := execute(t, filepath.Join(dir, "workspace"), "--format", "json")
+		require.NoError(t, err, "muxt --format json")
+
+		got := jsonContract[schema1.Routes](t, stdout)
+		require.Len(t, got.Sets, 1, "sets")
+		require.Len(t, got.Sets[0].Overrides, 1, "overrides")
+		override := got.Sets[0].Overrides[0]
+		assert.Equal(t, "footer", override.Name, "name")
+		requireSameFile(t, filepath.Join(dir, "fragments", "footer.gohtml"), override.Replaced.File, "replaced file")
+		assert.Equal(t, [3]int{1, 1, 0}, [3]int{override.Replaced.Line, override.Replaced.Column, override.Replaced.Offset}, "replaced line, column and offset")
+		requireSameFile(t, filepath.Join(dir, "workspace", "page.gohtml"), override.Kept.File, "kept file")
+		firstLine := `{{define "GET /{$} Home()"}}{{template "layout" .}}{{template "footer" .}}{{end}}` + "\n"
+		assert.Equal(t, [3]int{2, 1, len(firstLine)}, [3]int{override.Kept.Line, override.Kept.Column, override.Kept.Offset}, "kept line, column and offset")
+		goldenJSON(t, "muxt-overrides", dir, stdout)
+	})
 
 	t.Run("explore-module", func(t *testing.T) {
 		wd := contractModuleWithAsset(t)

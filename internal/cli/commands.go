@@ -31,7 +31,7 @@ const (
 
 func Commands(wd string, args []string, getEnv func(string) string, stdin io.Reader, stdout, stderr io.Writer) error {
 	return commands(wd, args, getEnv, cliVersion, stdin, stdout, stderr, runners{
-		routes:    routesRunner(load.InDirectories),
+		routes:    routesRunner(load.InDirectories, cliVersion),
 		check:     checkRunner(load.InDirectories),
 		generate:  generateRunner(load.InDirectories),
 		callers:   callersRunner(load.InDirectories, cliVersion),

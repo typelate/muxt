@@ -2,6 +2,7 @@ package analysis
 
 import (
 	"bytes"
+	"go/token"
 	"go/types"
 	"io"
 	"maps"
@@ -24,10 +25,9 @@ type Function struct {
 	Signature string
 }
 
+// Definition is a route's template: String is its name as written.
 type Definition struct {
-	String    string
-	Separator string
-	Source    string
+	String string
 }
 
 type ReceiverMethod struct {
@@ -36,20 +36,25 @@ type ReceiverMethod struct {
 }
 
 // Override is a name the templates variable's chain defined in more than one
-// place, one of them in another package's files. Replaced and Kept are
-// file:line:col of the define clause the set dropped and the one it kept.
+// place, one of them in another package's files. Replaced and Kept are the
+// define clause the set dropped and the one it kept; the text prints each as
+// file:line:col.
 type Override struct {
 	Name     string
-	Replaced string
-	Kept     string
+	Replaced token.Position
+	Kept     token.Position
 }
 
+// Routes is the routes of one templates variable. Its --format json form is
+// schema1.RouteSet, built by internal/output.
 type Routes struct {
+	// Variable is the templates variable the routes were found in.
+	Variable        string
 	Functions       []Function
 	Definitions     []Definition
 	Receiver        *types.Named
 	ReceiverMethods []ReceiverMethod
-	Overrides       []Override `json:",omitempty"`
+	Overrides       []Override
 }
 
 func (result *Routes) WriteTo(w io.Writer) (int64, error) {
@@ -88,23 +93,19 @@ func NewRoutes(pkg source.Package, receiver *types.Named) ([]*Routes, error) {
 			if t == nil || t.Tree == nil || t.Tree.Root == nil {
 				continue
 			}
-			src := t.Tree.Root.String()
-			defList = append(defList, Definition{
-				String:    def.String(),
-				Separator: strings.Repeat("=", 40),
-				Source:    src,
-			})
+			defList = append(defList, Definition{String: def.String()})
 		}
 
 		result := Routes{
+			Variable:    tv.Name,
 			Functions:   funcList,
 			Definitions: defList,
 		}
 		for _, o := range tv.Overrides {
 			result.Overrides = append(result.Overrides, Override{
 				Name:     o.Name,
-				Replaced: o.Replaced.Position.String(),
-				Kept:     o.Kept.Position.String(),
+				Replaced: o.Replaced.Position,
+				Kept:     o.Kept.Position,
 			})
 		}
 

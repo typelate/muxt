@@ -75,37 +75,32 @@ func newConfigurationReport(f *composite.File, job setRun) analysis.Configuratio
 	return report
 }
 
-// routesListing is one templates variable's routes with the configuration the
-// listing ran with. Embedding the routes keeps their --format json members as
-// they were; Configuration is added after them. Text prints the section once,
-// before the first listing, so only that listing has printConfiguration set.
+// routesText is one templates variable's routes with the configuration the
+// listing ran with, as text. Text prints the configuration once, before the
+// first listing, so only that listing has printConfiguration set.
 //
-// Key is the packages key of the muxt.json entry when the run lists several
-// entries, so a reader can tell whose listing follows; it is absent otherwise.
-//
-// With --format json a run over several entries writes one array holding each
-// listing, since several top-level objects are not a JSON document; a run over
-// one package writes the object alone.
-type routesListing struct {
+// key is the packages key of the muxt.json entry when the run lists several
+// entries, so a reader can tell whose listing follows; it is empty otherwise.
+type routesText struct {
 	*analysis.Routes
-	Configuration      analysis.ConfigurationReport
-	Key                string `json:",omitzero"`
+	configuration      analysis.ConfigurationReport
+	key                string
 	printConfiguration bool
 }
 
 // WriteTo writes the entry's key when there is one and the Configuration
 // section, when the listing is the first of its package, then the routes.
-func (l routesListing) WriteTo(w io.Writer) (int64, error) {
+func (l routesText) WriteTo(w io.Writer) (int64, error) {
 	var n int64
-	if l.printConfiguration && l.Key != "" {
-		written, err := fmt.Fprintln(w, l.Key)
+	if l.printConfiguration && l.key != "" {
+		written, err := fmt.Fprintln(w, l.key)
 		n += int64(written)
 		if err != nil {
 			return n, err
 		}
 	}
 	if l.printConfiguration {
-		written, err := l.Configuration.WriteTo(w)
+		written, err := l.configuration.WriteTo(w)
 		n += written
 		if err != nil {
 			return n, err

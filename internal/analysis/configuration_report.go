@@ -8,19 +8,15 @@ import (
 )
 
 // ConfigurationReport is the Configuration section of the route listing: every
-// generate setting, once. It is the --format json value of the listing's
-// Configuration member, an array of groups, each a Source and its Settings in
-// order, each a Key as muxt.json writes it and its Value:
+// generate setting, once. It is a list of groups, each a Source and its Settings
+// in order, each a Key as muxt.json writes it and its Value. Its --format json
+// form is schema1.SettingGroup.
 //
-//	"Configuration": [
-//		{"Source": "defaults", "Settings": [{"Key": "output_file", "Value": "template_routes.go"}]}
-//	]
-//
-// The two groups from a muxt.json, packages["<key>"][<i>] and package_defaults, also
-// have a File member holding that file's absolute path, so an editor can open
-// it from any directory. Text writes that path once above both, since a reader sees the
-// file first and then its entry. The groups and their settings are arrays, not
-// objects, because their order is part of what the report says.
+// The two groups from a muxt.json, packages["<key>"][<i>] and package_defaults,
+// also have a File holding that file's absolute path, so an editor can open it
+// from any directory. Text writes that path once above both, since a reader sees
+// the file first and then its entry. The groups and their settings are lists,
+// not maps, because their order is part of what the report says.
 type ConfigurationReport []SettingGroup
 
 // SettingGroup is the settings that come from one source. File is the muxt.json
@@ -28,7 +24,7 @@ type ConfigurationReport []SettingGroup
 type SettingGroup struct {
 	Source   string
 	Settings []ReportLine
-	File     string `json:",omitzero"`
+	File     string
 }
 
 // ReportLine is one muxt.json key and the value the run uses for it.
@@ -63,6 +59,19 @@ func FlagValue(b bool) ReportValue { return ReportValue{kind: flagKind, flag: b}
 
 // ListValue is the report value of a list setting.
 func ListValue(l []string) ReportValue { return ReportValue{kind: listKind, list: l} }
+
+// Any is the value as the Go value of its kind: a string, a bool or a list of
+// strings, never nil, so that it encodes as a JSON array when it is a list.
+func (v ReportValue) Any() any {
+	switch v.kind {
+	case flagKind:
+		return v.flag
+	case listKind:
+		return append([]string{}, v.list...)
+	default:
+		return v.text
+	}
+}
 
 // MarshalJSON writes the value as the JSON of its kind.
 func (v ReportValue) MarshalJSON() ([]byte, error) {

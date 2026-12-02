@@ -1,7 +1,6 @@
 package analysis
 
 import (
-	"encoding/json/v2"
 	"go/token"
 	"strings"
 	"testing"
@@ -14,8 +13,8 @@ import (
 
 // TestNewRoutesListsOverrides states how a name the construction chain
 // defined twice is listed: in text as an Overrides section before the routes,
-// in JSON as an Overrides member, each naming the dropped and the kept define
-// clause. With no override neither the section nor the member appears.
+// and as Overrides, each naming the dropped and the kept define clause. With
+// no override neither the section nor the list appears.
 func TestNewRoutesListsOverrides(t *testing.T) {
 	override := source.Override{
 		Name:     "footer",
@@ -26,13 +25,17 @@ func TestNewRoutesListsOverrides(t *testing.T) {
 		name      string
 		overrides []source.Override
 		wantText  string
-		wantJSON  []Override
+		want      []Override
 	}{
 		{
 			name:      "one override",
 			overrides: []source.Override{override},
 			wantText:  "Overrides:\n  - footer\n      replaced: /m/fragments/footer.gohtml:1:1\n      kept:     /m/web/page.gohtml:2:1\n\nTemplate Routes:\n",
-			wantJSON:  []Override{{Name: "footer", Replaced: "/m/fragments/footer.gohtml:1:1", Kept: "/m/web/page.gohtml:2:1"}},
+			want: []Override{{
+				Name:     "footer",
+				Replaced: token.Position{Filename: "/m/fragments/footer.gohtml", Line: 1, Column: 1},
+				Kept:     token.Position{Filename: "/m/web/page.gohtml", Line: 2, Column: 1},
+			}},
 		},
 		{
 			name:     "none",
@@ -51,14 +54,7 @@ func TestNewRoutesListsOverrides(t *testing.T) {
 			_, err = results[0].WriteTo(&text)
 			require.NoError(t, err)
 			assert.True(t, strings.HasPrefix(text.String(), tt.wantText), "text = %q, want prefix %q", text.String(), tt.wantText)
-			encoded, err := json.Marshal(results[0])
-			require.NoError(t, err)
-			var decoded struct {
-				Overrides []Override
-			}
-			require.NoError(t, json.Unmarshal(encoded, &decoded))
-			assert.Equal(t, tt.wantJSON, decoded.Overrides, "json Overrides in %s", encoded)
-			assert.Equal(t, tt.wantJSON != nil, strings.Contains(string(encoded), `"Overrides"`), "json has Overrides member: %s", encoded)
+			assert.Equal(t, tt.want, results[0].Overrides, "Overrides")
 		})
 	}
 }

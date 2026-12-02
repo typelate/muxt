@@ -1,0 +1,148 @@
+{
+	"schema": 1,
+	"muxt_version": "(devel)",
+	"sets": [
+		{
+			"package": {
+				"path": "example.com",
+				"dir": "$DIR"
+			},
+			"templates_variable": {
+				"name": "templates",
+				"package": "example.com"
+			},
+			"receiver": {
+				"name": "Server",
+				"package": "example.com"
+			},
+			"receiver_methods": [
+				{
+					"name": "Home",
+					"signature": {
+						"text": "func() any"
+					}
+				}
+			],
+			"functions": [],
+			"routes": [
+				{
+					"name": "GET / Home()",
+					"position": {
+						"file": "$DIR/old.gohtml",
+						"line": 1,
+						"column": 11,
+						"offset": 10
+					},
+					"template": {
+						"file": "$DIR/old.gohtml",
+						"line": 1,
+						"column": 1,
+						"offset": 0
+					}
+				}
+			],
+			"configuration": [
+				{
+					"source": "flags",
+					"settings": [
+						{
+							"key": "use_receiver_type",
+							"value": "Server"
+						}
+					]
+				},
+				{
+					"source": "defaults",
+					"settings": [
+						{
+							"key": "input_static_assets_directory",
+							"value": ""
+						},
+						{
+							"key": "output_datastar",
+							"value": false
+						},
+						{
+							"key": "output_exported_default_identifiers",
+							"value": true
+						},
+						{
+							"key": "output_file",
+							"value": "template_routes.go"
+						},
+						{
+							"key": "output_htmx",
+							"value": false
+						},
+						{
+							"key": "output_multipart_max_memory",
+							"value": "32 MiB"
+						},
+						{
+							"key": "output_multiple_files",
+							"value": false
+						},
+						{
+							"key": "output_muxt_version",
+							"value": true
+						},
+						{
+							"key": "output_receiver_interface",
+							"value": "RoutesReceiver"
+						},
+						{
+							"key": "output_routes_func",
+							"value": "TemplateRoutes"
+						},
+						{
+							"key": "output_routes_func_with_logger_param",
+							"value": false
+						},
+						{
+							"key": "output_routes_func_with_middleware_param",
+							"value": false
+						},
+						{
+							"key": "output_routes_func_with_path_prefix_param",
+							"value": false
+						},
+						{
+							"key": "output_sse_template_data_type",
+							"value": "SSETemplateData"
+						},
+						{
+							"key": "output_static_assets_path",
+							"value": ""
+						},
+						{
+							"key": "output_template_data_type",
+							"value": "TemplateData"
+						},
+						{
+							"key": "output_template_route_builder_type",
+							"value": "TemplateRouteBuilder"
+						},
+						{
+							"key": "output_template_route_paths_type",
+							"value": "TemplateRoutePaths"
+						},
+						{
+							"key": "output_template_route_type",
+							"value": "TemplateRoute"
+						},
+						{
+							"key": "use_receiver_type_package",
+							"value": ""
+						},
+						{
+							"key": "use_templates_variable",
+							"value": [
+								"templates"
+							]
+						}
+					]
+				}
+			]
+		}
+	]
+}
