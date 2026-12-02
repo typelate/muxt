@@ -12,8 +12,10 @@ import (
 
 // TestIdentifierPosition states which declarations have a position: one in
 // a package muxt type checked from source, the described one or another loaded
-// beside it, and none in a package go/types read from export data, whose importer makes positions up (a
-// $GOROOT-relative file, column 1, an offset that counts lines).
+// beside it, and none in a package go/types read from export data and whose
+// files are unknown, whose importer makes positions up (a $GOROOT-relative
+// file, column 1, an offset that counts lines). TestIdentifierDeclarationInGoFiles
+// states the packages whose files are known.
 func TestIdentifierPosition(t *testing.T) {
 	fset := token.NewFileSet()
 	parsed := fset.AddFile("/src/m/m.go", -1, 100)

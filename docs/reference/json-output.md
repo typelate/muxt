@@ -12,7 +12,7 @@ Every object has `schema`, the number of the key set, and `muxt_version`, the ve
 
 A position is `file`, `line`, `column` and `offset`: the absolute path, the 1-based line, the 1-based column in bytes, and the 0-based byte offset in the file. A stretch also has `end_line`, `end_column` and `end_offset`, which name the byte after the last.
 
-An identifier is `name`, `package` and the `position` of its declaration. A type is its `text` and an identifier for each named type in it. An identifier has no position when it is a builtin or a type parameter, when its package was read from export data (the standard library and other dependencies), when it names a builtin template function, or, for `explore-module`, when it is a receiver in a package outside the module, a paths type a hub declares, or a name no file declares.
+An identifier is `name`, `package` and the `position` of its declaration. A type is its `text` and an identifier for each named type in it. An identifier has the position of its declaration, in the Go files of its package, whether that is the described package, another package of the module, a dependency or the standard library. A builtin, a type parameter, a builtin template function, and an identifier whose declaration muxt cannot find in its package's source files have none; for `explore-module` that includes a receiver in a package outside the module and a paths type a hub declares.
 
 A key marked optional is left out when its value is absent, empty, false or zero. Keys are snake_case. Values such as template names, `muxt.json` setting keys and `KILL` are data and keep their spelling.
 
@@ -44,7 +44,7 @@ Identifier is a Go identifier and where it is declared.
 |---|---|---|
 | `name` | string | Name is the identifier as written in Go. |
 | `package` | string, optional | Package is the import path of the declaring package; it is absent for a builtin such as string or error. |
-| `position` | [Position](#position), optional | Position is the declaration; it is absent for a builtin, for a declaration go/types does not know the place of, and, in Module, for a declaration parsing the module's files did not find. |
+| `position` | [Position](#position), optional | Position is the declaration of the name; it is absent for a builtin and for a declaration muxt cannot find in the package's source files. |
 
 ### Type
 
@@ -63,7 +63,7 @@ TypeName is one mention of a named type inside the text of a Type.
 |---|---|---|
 | `name` | string | Name is the identifier as written in Go. |
 | `package` | string, optional | Package is the import path of the declaring package; it is absent for a builtin such as string or error. |
-| `position` | [Position](#position), optional | Position is the declaration; it is absent for a builtin, for a declaration go/types does not know the place of, and, in Module, for a declaration parsing the module's files did not find. |
+| `position` | [Position](#position), optional | Position is the declaration of the name; it is absent for a builtin and for a declaration muxt cannot find in the package's source files. |
 | `start` | number | Start is the byte offset of the mention in the text. |
 | `end` | number | End is the byte offset of the byte after the mention. |
 
@@ -75,7 +75,7 @@ Function is a function or method and its signature.
 |---|---|---|
 | `name` | string | Name is the identifier as written in Go. |
 | `package` | string, optional | Package is the import path of the declaring package; it is absent for a builtin such as string or error. |
-| `position` | [Position](#position), optional | Position is the declaration; it is absent for a builtin, for a declaration go/types does not know the place of, and, in Module, for a declaration parsing the module's files did not find. |
+| `position` | [Position](#position), optional | Position is the declaration of the name; it is absent for a builtin and for a declaration muxt cannot find in the package's source files. |
 | `signature` | [Type](#type) | Signature is the function's type, such as "func(ctx context.Context, id int) (User, error)". |
 
 ### Package

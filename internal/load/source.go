@@ -3,6 +3,7 @@ package load
 import (
 	"cmp"
 	"go/ast"
+	"go/token"
 	"go/types"
 	"iter"
 
@@ -37,6 +38,7 @@ func Package(dir string, pl []*packages.Package, variables []string) (source.Pac
 		}
 	}
 	result.GoFiles = goFiles(pl)
+	result.Declared = make(map[string]map[string]token.Position)
 	imports, err := embedPackages(pkg)
 	if err != nil {
 		return source.Package{}, err

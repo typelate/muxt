@@ -9,15 +9,14 @@ import (
 
 // Identifier is the identifier of obj and where it is declared. A builtin such
 // as string or error, and a type parameter, have no declaration a reader could
-// open, so they are their name alone. Every other member is left out when
-// go/types does not know it: an object with no package has no package, and one
-// with no valid position has no position.
+// open, so they are their name alone. An object with no package has no package.
 //
-// Only a declaration in a package muxt type checked from source has a
-// position: the described package, and the others loaded from source beside it,
-// such as the package of the receiver type. go/types reads every other package
-// from export data, whose importer makes positions up (a $GOROOT-relative
-// file, column 1, an offset that counts lines).
+// A declaration in a package muxt type checked from source, the described
+// package and the others loaded from source beside it, has the position
+// go/types holds. go/types reads every other package from export data, whose
+// importer makes positions up (a $GOROOT-relative file, column 1, an offset
+// that counts lines), so the declaration is looked up in the package's Go
+// files instead, and has no position when the files do not declare it.
 func Identifier(pkg source.Package, obj types.Object) schema0.Identifier {
 	id := schema0.Identifier{Name: obj.Name()}
 	if tn, ok := obj.(*types.TypeName); ok {
@@ -30,8 +29,15 @@ func Identifier(pkg source.Package, obj types.Object) schema0.Identifier {
 	} else {
 		return id
 	}
-	if pkg.Parsed(obj.Pkg()) && obj.Pos().IsValid() {
-		pos := Position(pkg.Fset.Position(obj.Pos()))
+	if pkg.Parsed(obj.Pkg()) {
+		if obj.Pos().IsValid() {
+			pos := Position(pkg.Fset.Position(obj.Pos()))
+			id.Position = &pos
+		}
+		return id
+	}
+	if at, ok := declaredPosition(pkg, obj); ok {
+		pos := Position(at)
 		id.Position = &pos
 	}
 	return id

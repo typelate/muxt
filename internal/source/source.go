@@ -50,6 +50,13 @@ type Package struct {
 	// have no real position. A package the load did not reach has no entry.
 	GoFiles map[string][]string
 
+	// Declared holds, by import path, where each package-level declaration
+	// and method is written in GoFiles, keyed by name and by "Type.Method". A
+	// reader fills an entry the first time it asks about a package, so that
+	// each package's files are parsed once per run. It may be nil, and then
+	// nothing is kept.
+	Declared map[string]map[string]token.Position
+
 	// Variables are the templates variables that were asked for, in the
 	// order they were named.
 	Variables []Variable

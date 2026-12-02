@@ -79,6 +79,25 @@ func withoutPosition(id schema0.Identifier) schema0.Identifier {
 	return id
 }
 
+// requireNamedAt fails unless id has the position of a declaration whose name
+// is id's: the file exists, is a Go file, and the bytes at the offset are the
+// name, on the line and column the position states. It is how a test states a
+// declaration in the Go installation or the module cache, whose path and
+// offsets no test can pin.
+func requireNamedAt(t *testing.T, id schema0.Identifier, msg string) {
+	t.Helper()
+	require.NotNil(t, id.Position, "%s: position of %s.%s", msg, id.Package, id.Name)
+	pos := id.Position
+	require.True(t, filepath.IsAbs(pos.File), "%s: file %q is not absolute", msg, pos.File)
+	assert.Equal(t, ".go", filepath.Ext(pos.File), "%s: file", msg)
+	data, err := os.ReadFile(pos.File)
+	require.NoError(t, err, "%s: reading the declaring file", msg)
+	require.LessOrEqual(t, pos.Offset+len(id.Name), len(data), "%s: offset %d is past the end of %s", msg, pos.Offset, pos.File)
+	assert.Equal(t, id.Name, string(data[pos.Offset:pos.Offset+len(id.Name)]), "%s: the bytes at offset %d of %s", msg, pos.Offset, pos.File)
+	before := string(data[:pos.Offset])
+	assert.Equal(t, [2]int{1 + strings.Count(before, "\n"), pos.Offset - strings.LastIndex(before, "\n")}, [2]int{pos.Line, pos.Column}, "%s: line and column", msg)
+}
+
 // requireDeclaredAt fails unless pos is the place of the first marker in the
 // file: its offset, its line and its column in bytes.
 func requireDeclaredAt(t *testing.T, file, marker string, pos *schema0.Position, msg string) {
@@ -229,8 +248,9 @@ func TestJSONContractRenamedTemplateData(t *testing.T) {
 }
 
 // TestJSONContractImportedDataType states that a type declared in another
-// package is named with its package and no position: go/types reads that
-// package from export data, whose positions are made up.
+// package is named with its package and the position of its declaration in
+// the Go installation, found in the package's files because go/types reads
+// that package from export data, whose positions are made up.
 func TestJSONContractImportedDataType(t *testing.T) {
 	if testing.Short() {
 		t.Skip("loads packages with the go command")
@@ -268,12 +288,13 @@ func init() {
 	require.NotNil(t, data, "data")
 	assert.Equal(t, "time.Time", data.Text, "data text")
 	require.Len(t, data.Names, 1, "data names")
-	assert.Equal(t, schema0.Identifier{Name: "Time", Package: "time"}, data.Names[0].Identifier, "time.Time has a package and no position")
+	assert.Equal(t, schema0.Identifier{Name: "Time", Package: "time"}, withoutPosition(data.Names[0].Identifier), "time.Time")
+	requireNamedAt(t, data.Names[0].Identifier, "time.Time")
 }
 
 // TestJSONContractImportedSignatureType states that a receiver method's
-// signature names a type of another package with its package and no
-// position, while the method itself has its declaration.
+// signature names a type of another package with its package and the position
+// of its declaration, as the method itself has.
 func TestJSONContractImportedSignatureType(t *testing.T) {
 	if testing.Short() {
 		t.Skip("loads packages with the go command")
@@ -311,13 +332,15 @@ func main() {}
 	requireDeclaredAt(t, filepath.Join(dir, "template.go"), "Home(ctx", method.Position, "Home position")
 	assert.Equal(t, "func(ctx context.Context) any", method.Signature.Text, "signature text")
 	require.Len(t, method.Signature.Names, 2, "signature names: context.Context and any")
-	assert.Equal(t, schema0.Identifier{Name: "Context", Package: "context"}, method.Signature.Names[0].Identifier, "context.Context has a package and no position")
+	assert.Equal(t, schema0.Identifier{Name: "Context", Package: "context"}, withoutPosition(method.Signature.Names[0].Identifier), "context.Context")
+	requireNamedAt(t, method.Signature.Names[0].Identifier, "context.Context")
 }
 
 // TestJSONContractReceiverInAnotherPackage states that a receiver declared in
 // another package of the module has the position of its declaration there, as
 // do its methods and a type of that package in a signature: muxt type checks
-// that package from source too. A standard library type has none.
+// that package from source too. A standard library type has the position of
+// its declaration in the Go installation.
 func TestJSONContractReceiverInAnotherPackage(t *testing.T) {
 	if testing.Short() {
 		t.Skip("loads packages with the go command")
@@ -369,11 +392,69 @@ func main() {}
 	requireDeclaredAt(t, file, "Home(ctx", method.Position, "Home position")
 	assert.Equal(t, "func(ctx context.Context, r *net/http.Request) example.com/rich/domain.Page", method.Signature.Text, "signature text")
 	require.Len(t, method.Signature.Names, 3, "signature names: context.Context, http.Request and domain.Page")
-	assert.Equal(t, schema0.Identifier{Name: "Context", Package: "context"}, method.Signature.Names[0].Identifier, "context.Context has a package and no position")
-	assert.Equal(t, schema0.Identifier{Name: "Request", Package: "net/http"}, method.Signature.Names[1].Identifier, "http.Request has a package and no position")
+	assert.Equal(t, schema0.Identifier{Name: "Context", Package: "context"}, withoutPosition(method.Signature.Names[0].Identifier), "context.Context")
+	requireNamedAt(t, method.Signature.Names[0].Identifier, "context.Context")
+	assert.Equal(t, schema0.Identifier{Name: "Request", Package: "net/http"}, withoutPosition(method.Signature.Names[1].Identifier), "http.Request")
+	requireNamedAt(t, method.Signature.Names[1].Identifier, "http.Request")
 	page := method.Signature.Names[2].Identifier
 	assert.Equal(t, schema0.Identifier{Name: "Page", Package: "example.com/rich/domain"}, withoutPosition(page), "domain.Page")
 	requireDeclaredAt(t, file, "Page struct", page.Position, "domain.Page position")
+}
+
+// TestJSONContractTypeOfAnotherPackageOfTheModule states that a named type
+// declared in a package of the module that muxt read from export data, because
+// the described package only imports it, has the position of its declaration in
+// that package's file, as do the standard library types beside it.
+func TestJSONContractTypeOfAnotherPackageOfTheModule(t *testing.T) {
+	if testing.Short() {
+		t.Skip("loads packages with the go command")
+	}
+	dir := t.TempDir()
+	writeTestFile(t, dir, "go.mod", "module example.com/rich\n\ngo 1.24\n")
+	require.NoError(t, os.Mkdir(filepath.Join(dir, "store"), 0o755))
+	writeTestFile(t, filepath.Join(dir, "store"), "item.go", "package store\n\n// Item is a thing.\ntype Item struct{ Name string }\n")
+	writeTestFile(t, filepath.Join(dir, "store"), "list.go", "package store\n\ntype List []Item\n")
+	writeTestFile(t, dir, "template.go", `package main
+
+import (
+	"context"
+	"embed"
+	"html/template"
+	"net/http"
+
+	"example.com/rich/store"
+)
+
+//go:embed *.gohtml
+var source embed.FS
+
+var templates = template.Must(template.ParseFS(source, "*.gohtml"))
+
+type Server struct{}
+
+func (Server) Home(ctx context.Context, r *http.Request) (store.List, error) { return nil, nil }
+
+func main() {}
+`)
+	writeTestFile(t, dir, "home.gohtml", `{{define "GET / Home(ctx, request)"}}{{range .Result}}{{.Name}}{{end}}{{end}}`+"\n")
+
+	stdout, _, err := execute(t, dir, "--use-receiver-type=Server", "--format", "json")
+	require.NoError(t, err, "muxt --format json")
+
+	got := jsonContract[schema0.Routes](t, stdout)
+	require.Len(t, got.Sets, 1, "sets")
+	require.Len(t, got.Sets[0].ReceiverMethods, 1, "receiver_methods")
+	signature := got.Sets[0].ReceiverMethods[0].Signature
+	byName := make(map[string]schema0.Identifier)
+	for _, n := range signature.Names {
+		byName[n.Package+"."+n.Name] = n.Identifier
+	}
+	list := byName["example.com/rich/store.List"]
+	assert.Equal(t, schema0.Identifier{Name: "List", Package: "example.com/rich/store"}, withoutPosition(list), "store.List")
+	requireDeclaredAt(t, filepath.Join(dir, "store", "list.go"), "List []Item", list.Position, "store.List position")
+	requireNamedAt(t, byName["context.Context"], "context.Context")
+	requireNamedAt(t, byName["net/http.Request"], "net/http.Request")
+	assert.Nil(t, byName["."+"error"].Position, "error is a builtin: no position")
 }
 
 // TestJSONContractRoutePositionInEscapedLiteral states that a route's position
