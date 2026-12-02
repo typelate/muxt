@@ -141,6 +141,9 @@ func TestNewTypeQualifiers(t *testing.T) {
 		t.Fatalf("NewType(map of two Durations).Text = %q, want %q", got.Text, want)
 	}
 	spans := [][2]int{{4, 18}, {19, 33}}
+	if len(got.Names) != len(spans) {
+		t.Fatalf("NewType(map of two Durations).Names = %+v, want %d mentions", got.Names, len(spans))
+	}
 	for i, n := range got.Names {
 		if [2]int{n.Start, n.End} != spans[i] {
 			t.Errorf("mention %d spans %v, want %v", i, [2]int{n.Start, n.End}, spans[i])
