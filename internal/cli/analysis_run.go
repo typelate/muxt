@@ -134,11 +134,10 @@ func callsRunner(loadPackages packageLoader, version func() (string, bool)) func
 // object: every templates variable of every set is a set of it, written once
 // every package has been listed, so a run that fails writes nothing.
 func runListing(cmd *cobra.Command, loadPackages packageLoader, runs []packageRun, meta output.Meta, list func(pkg source.Package) (listing, error), encode func(output.Meta, []output.ReferenceSet) any) error {
-	asJSON, err := isJSON(cmd)
+	sets, err := newJSONSets[output.ReferenceSet](cmd)
 	if err != nil {
 		return err
 	}
-	var sets []output.ReferenceSet
 	err = runJobs(cmd, loadPackages, runs, jobVisitor{
 		Visit: func(_ int, job setRun, l *load.Loaded, keyed bool) (bool, error) {
 			pkg, err := l.Package(job.Dir, job.Config.TemplatesVariables)
@@ -155,13 +154,13 @@ func runListing(cmd *cobra.Command, loadPackages packageLoader, runs []packageRu
 				}
 				return false, namedFailure(job, keyed, err)
 			}
-			if asJSON {
+			if sets.enabled {
 				for _, variable := range listed.variables {
 					set := output.ReferenceSet{Dir: job.Dir, Package: pkg, Variable: variable.Name, Templates: variable.Templates}
 					if keyed {
 						set.Key, set.Entry = job.Key, job.Where()
 					}
-					sets = append(sets, set)
+					sets.collect(set)
 				}
 				return false, nil
 			}
@@ -172,10 +171,10 @@ func runListing(cmd *cobra.Command, loadPackages packageLoader, runs []packageRu
 			return false, writeResult(cmd, cmd.OutOrStdout(), text)
 		},
 	})
-	if err != nil || !asJSON {
+	if err != nil {
 		return err
 	}
-	return writeJSON(cmd, encode(meta, sets))
+	return sets.write(cmd, func(sets []output.ReferenceSet) any { return encode(meta, sets) })
 }
 
 // keyedText is a listing's text, headed by its set's name in a keyed run.

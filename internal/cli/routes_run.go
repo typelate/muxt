@@ -70,13 +70,10 @@ func routesRunner(loadPackages packageLoader, version func() (string, bool)) fun
 		for i, job := range jobs {
 			packageJobs[i] = job.setRun
 		}
-		asJSON, err := isJSON(cmd)
+		sets, err := newJSONSets[output.RouteSet](cmd)
 		if err != nil {
 			return err
 		}
-		// With --format json the run is one object, written once every
-		// package has been listed.
-		var sets []output.RouteSet
 		err = runSets(cmd, loadPackages, packageJobs, jobVisitor{
 			Visit: func(i int, job setRun, l *load.Loaded, keyed bool) (bool, error) {
 				config := jobs[i].definitions()
@@ -94,12 +91,12 @@ func routesRunner(loadPackages packageLoader, version func() (string, bool)) fun
 					return false, err
 				}
 				for n, result := range results {
-					if asJSON {
+					if sets.enabled {
 						set := output.RouteSet{Dir: job.Dir, Package: pkg, Routes: result, Configuration: jobs[i].Report}
 						if keyed {
 							set.Key, set.Entry = job.Key, job.Where()
 						}
-						sets = append(sets, set)
+						sets.collect(set)
 						continue
 					}
 					listing := routesText{Routes: result, configuration: jobs[i].Report, printConfiguration: n == 0}
@@ -113,9 +110,12 @@ func routesRunner(loadPackages packageLoader, version func() (string, bool)) fun
 				return false, nil
 			},
 		})
-		if err != nil || !asJSON {
+		if err != nil {
 			return err
 		}
-		return writeJSON(cmd, output.Routes(metaFor(version), sets))
+		return sets.write(cmd, func(sets []output.RouteSet) any {
+			routes := output.Routes(metaFor(version), sets)
+			return &routes
+		})
 	}
 }

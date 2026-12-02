@@ -121,14 +121,36 @@ func isJSON(cmd *cobra.Command) (bool, error) {
 	return format == "json", err
 }
 
-// writeListings writes listings as one JSON array, for a run whose several
-// results would otherwise be several top-level values that no JSON parser
-// reads as a document.
-func writeListings(w io.Writer, listings []io.WriterTo) error {
-	buf, err := output.Encode(listings)
+// jsonSets gathers the sets of a listing run for --format json, whose output is
+// one object however many packages the run lists: several top-level values are
+// not a document a JSON parser reads. The sets are written after the last
+// package, so a run that fails writes nothing. In text the run writes each
+// package as it is listed, and the collector does nothing.
+type jsonSets[T any] struct {
+	enabled bool
+	sets    []T
+}
+
+// newJSONSets reads the format of cmd.
+func newJSONSets[T any](cmd *cobra.Command) (*jsonSets[T], error) {
+	enabled, err := isJSON(cmd)
 	if err != nil {
-		return fmt.Errorf("encoding listings: %w", err)
+		return nil, err
 	}
-	_, err = w.Write(buf)
-	return err
+	return &jsonSets[T]{enabled: enabled}, nil
+}
+
+// collect keeps set for write. A caller collects only when enabled, since in
+// text it writes the set at once.
+func (c *jsonSets[T]) collect(set T) {
+	c.sets = append(c.sets, set)
+}
+
+// write writes the sets, as the object encode makes of them, when the run is
+// in JSON.
+func (c *jsonSets[T]) write(cmd *cobra.Command, encode func([]T) any) error {
+	if !c.enabled {
+		return nil
+	}
+	return writeJSON(cmd, encode(c.sets))
 }
