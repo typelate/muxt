@@ -12,6 +12,11 @@ muxt explore-module --format=json
 stdout '"path": ?"example.com/m/admin"'
 stdout '"path": ?"example.com/m/blog"'
 
+# An identifier has the absolute file and the place of its declaration: the
+# receiver's name in admin.go, the routes function's in the generated file.
+stdout '"file": ?"'$WORK${/}'admin'${/}'admin.go",\s+"line": 7,\s+"column": 6,\s+"offset": 176\s+\}'
+stdout '"name": ?"TemplateRoutes",\s+"package": ?"example.com/m/admin",\s+"position": \{\s+"file": ?"'$WORK${/}'admin'${/}
+
 -- go.mod --
 module example.com/m
 

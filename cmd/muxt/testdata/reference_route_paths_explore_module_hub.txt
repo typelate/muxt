@@ -12,7 +12,7 @@ stdout 'Route Paths Type: +m\.Paths'
 
 muxt explore-module --format=json
 ! stdout '(?m)^\t\t\t"path": ?"example.com/m",$'
-stdout '"template_route_paths_type": ?\{\s+"name": ?"m\.Paths"'
+stdout '"template_route_paths_type": ?\{\s+"name": ?"m\.Paths"\s+\}'
 
 muxt generate-fake-server admin
 exists cmd/explore-goland/main.go

@@ -639,6 +639,28 @@ func Render(w io.Writer, greeting Greeting) error {
 		assert.Equal(t, len(want), pos.EndOffset-pos.Offset, "the asset's position covers its URL")
 		assert.Equal(t, pos.Line, pos.EndLine, "the asset ends on its line")
 		assert.Equal(t, pos.Column+len(want), pos.EndColumn, "the asset's end column is the byte after it")
+
+		config := got.Packages[0].Config
+		for _, tt := range []struct {
+			name, text string
+			id         schema1.Identifier
+		}{
+			{"routes_function", "func TemplateRoutes(", config.RoutesFunction},
+			{"receiver_interface", "type RoutesReceiver ", config.ReceiverInterface},
+			{"template_route_paths_type", "type TemplateRoutePaths ", config.TemplateRoutePathsType},
+		} {
+			require.NotNil(t, tt.id.Position, "%s position", tt.name)
+			assert.Equal(t, "example.com/a", tt.id.Package, "%s package", tt.name)
+			src, err := os.ReadFile(tt.id.Position.File)
+			require.NoError(t, err, "%s file", tt.name)
+			declaration := strings.Index(string(src), tt.text)
+			require.GreaterOrEqual(t, declaration, 0, "%s declaration %q in %s", tt.name, tt.text, tt.id.Position.File)
+			offset := declaration + strings.Index(tt.text, tt.id.Name)
+			assert.Equal(t, offset, tt.id.Position.Offset, "%s offset", tt.name)
+			assert.Equal(t, strings.Count(string(src[:offset]), "\n")+1, tt.id.Position.Line, "%s line", tt.name)
+			assert.Equal(t, offset-strings.LastIndex(string(src[:offset]), "\n"), tt.id.Position.Column, "%s column in bytes", tt.name)
+			assert.Zero(t, tt.id.Position.EndOffset, "%s is a place, not a stretch", tt.name)
+		}
 		goldenJSON(t, "explore-module", wd, stdout)
 	})
 

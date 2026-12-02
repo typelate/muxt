@@ -5,6 +5,9 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"io"
 	"os"
 	"os/exec"
@@ -29,6 +32,7 @@ type PackageInfo struct {
 	Dir            string
 	MuxtVersion    string
 	Config         PackageConfig
+	Declarations   Declarations
 	Commands       PackageCommands
 	ExternalAssets []ExternalAsset
 }
@@ -44,6 +48,18 @@ type PackageConfig struct {
 	Logger                 bool
 	PathPrefix             bool
 	Middleware             bool
+}
+
+// Declarations is where the module declares what a generated file's header
+// names, read by parsing Go files: explore-module loads no types. A zero
+// position, one with no line, is a declaration not found: a receiver in a
+// package outside the module, a paths type a hub declares, or a name no file
+// declares.
+type Declarations struct {
+	RoutesFunction         token.Position
+	ReceiverInterface      token.Position
+	Receiver               token.Position
+	TemplateRoutePathsType token.Position
 }
 
 type PackageCommands struct {
@@ -251,9 +267,114 @@ func newPackageInfo(mod goModule, entry headerEntry, config PackageConfig) (Pack
 		Dir:            entry.dir,
 		MuxtVersion:    entry.muxtVersion,
 		Config:         config,
+		Declarations:   findDeclarations(mod, entry, config),
 		Commands:       buildCommands(entry.dir, entry.command),
 		ExternalAssets: assets,
 	}, nil
+}
+
+// findDeclarations parses the generated files of entry for the routes
+// function, the receiver interface and the paths type, and the files of the
+// receiver's package for the receiver type. A paths type qualified by a hub's
+// package name, and a receiver in a package outside the module, are declared
+// in files this does not read, so they have no position. Nothing here fails
+// the listing: a file that does not parse is read as far as the parser got,
+// and a receiver directory that cannot be read declares nothing.
+func findDeclarations(mod goModule, entry headerEntry, config PackageConfig) Declarations {
+	fset := token.NewFileSet()
+	generated := parseDeclarations(fset, entry.files)
+	d := Declarations{
+		RoutesFunction:    generated.funcs[config.RoutesFunction],
+		ReceiverInterface: generated.types[config.ReceiverInterface],
+	}
+	if !strings.Contains(config.TemplateRoutePathsType, ".") {
+		d.TemplateRoutePathsType = generated.types[config.TemplateRoutePathsType]
+	}
+	if config.ReceiverType == "" {
+		return d
+	}
+	dir, ok := packageDir(mod, entry.dir, config.ReceiverPackage)
+	if !ok {
+		return d
+	}
+	files, err := goFiles(dir, entry.files)
+	if err != nil {
+		return d
+	}
+	d.Receiver = parseDeclarations(fset, files).types[config.ReceiverType]
+	return d
+}
+
+// packageDir is the directory of the package with import path pkg, when the
+// module holds it. An empty pkg is the package in dir.
+func packageDir(mod goModule, dir, pkg string) (string, bool) {
+	if pkg == "" {
+		return dir, true
+	}
+	if pkg == mod.Path {
+		return mod.Dir, true
+	}
+	rest, ok := strings.CutPrefix(pkg, mod.Path+"/")
+	if !ok {
+		return "", false
+	}
+	return filepath.Join(mod.Dir, filepath.FromSlash(rest)), true
+}
+
+// goFiles are the non-test Go files of dir that are not among generated, in
+// the order of their names.
+func goFiles(dir string, generated []string) ([]string, error) {
+	dirEntries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, fmt.Errorf("listing the files of %s: %w", dir, err)
+	}
+	var files []string
+	for _, e := range dirEntries {
+		name := e.Name()
+		path := filepath.Join(dir, name)
+		if e.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") || slices.Contains(generated, path) {
+			continue
+		}
+		files = append(files, path)
+	}
+	return files, nil
+}
+
+// declarations are the positions of the package-level functions and types
+// declared in a set of files, by name. The first declaration of a name wins.
+type declarations struct {
+	funcs, types map[string]token.Position
+}
+
+func parseDeclarations(fset *token.FileSet, files []string) declarations {
+	d := declarations{funcs: make(map[string]token.Position), types: make(map[string]token.Position)}
+	for _, name := range files {
+		// A partial syntax tree comes back with the error; what it holds is
+		// still a declaration.
+		f, _ := parser.ParseFile(fset, name, nil, parser.SkipObjectResolution)
+		if f == nil {
+			continue
+		}
+		for _, decl := range f.Decls {
+			switch decl := decl.(type) {
+			case *ast.FuncDecl:
+				if _, ok := d.funcs[decl.Name.Name]; !ok && decl.Recv == nil {
+					d.funcs[decl.Name.Name] = fset.Position(decl.Name.Pos())
+				}
+			case *ast.GenDecl:
+				for _, spec := range decl.Specs {
+					spec, ok := spec.(*ast.TypeSpec)
+					if !ok {
+						continue
+					}
+					if _, ok := d.types[spec.Name.Name]; !ok {
+						d.types[spec.Name.Name] = fset.Position(spec.Name.Pos())
+					}
+				}
+			}
+		}
+	}
+	return d
 }
 
 func buildCommands(dir string, headerCommand string) PackageCommands {

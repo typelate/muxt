@@ -10,13 +10,34 @@
 			"generated_by": "(devel)",
 			"config": {
 				"routes_function": {
-					"name": "TemplateRoutes"
+					"name": "TemplateRoutes",
+					"package": "example.com/a",
+					"position": {
+						"file": "$DIR/a/template_routes.go",
+						"line": 23,
+						"column": 6,
+						"offset": 286
+					}
 				},
 				"receiver_interface": {
-					"name": "RoutesReceiver"
+					"name": "RoutesReceiver",
+					"package": "example.com/a",
+					"position": {
+						"file": "$DIR/a/template_routes.go",
+						"line": 19,
+						"column": 6,
+						"offset": 239
+					}
 				},
 				"template_route_paths_type": {
-					"name": "TemplateRoutePaths"
+					"name": "TemplateRoutePaths",
+					"package": "example.com/a",
+					"position": {
+						"file": "$DIR/a/template_routes.go",
+						"line": 153,
+						"column": 6,
+						"offset": 4486
+					}
 				},
 				"logger": true
 			},

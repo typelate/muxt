@@ -10,16 +10,44 @@
 			"generated_by": "v1.2.3",
 			"config": {
 				"routes_function": {
-					"name": "TemplateRoutes"
+					"name": "TemplateRoutes",
+					"package": "example.com/m",
+					"position": {
+						"file": "$DIR/template_routes.go",
+						"line": 24,
+						"column": 6,
+						"offset": 286
+					}
 				},
 				"receiver_interface": {
-					"name": "RoutesReceiver"
+					"name": "RoutesReceiver",
+					"package": "example.com/m",
+					"position": {
+						"file": "$DIR/template_routes.go",
+						"line": 20,
+						"column": 6,
+						"offset": 235
+					}
 				},
 				"receiver": {
-					"name": "Root"
+					"name": "Root",
+					"package": "example.com/m",
+					"position": {
+						"file": "$DIR/package.go",
+						"line": 14,
+						"column": 6,
+						"offset": 168
+					}
 				},
 				"template_route_paths_type": {
-					"name": "TemplateRoutePaths"
+					"name": "TemplateRoutePaths",
+					"package": "example.com/m",
+					"position": {
+						"file": "$DIR/template_routes.go",
+						"line": 153,
+						"column": 6,
+						"offset": 4314
+					}
 				}
 			},
 			"commands": {
@@ -36,16 +64,44 @@
 			"generated_by": "v1.2.3",
 			"config": {
 				"routes_function": {
-					"name": "TemplateRoutes"
+					"name": "TemplateRoutes",
+					"package": "example.com/m/workspace",
+					"position": {
+						"file": "$DIR/workspace/template_routes.go",
+						"line": 24,
+						"column": 6,
+						"offset": 293
+					}
 				},
 				"receiver_interface": {
-					"name": "RoutesReceiver"
+					"name": "RoutesReceiver",
+					"package": "example.com/m/workspace",
+					"position": {
+						"file": "$DIR/workspace/template_routes.go",
+						"line": 20,
+						"column": 6,
+						"offset": 241
+					}
 				},
 				"receiver": {
-					"name": "Space"
+					"name": "Space",
+					"package": "example.com/m/workspace",
+					"position": {
+						"file": "$DIR/workspace/package.go",
+						"line": 14,
+						"column": 6,
+						"offset": 173
+					}
 				},
 				"template_route_paths_type": {
-					"name": "TemplateRoutePaths"
+					"name": "TemplateRoutePaths",
+					"package": "example.com/m/workspace",
+					"position": {
+						"file": "$DIR/workspace/template_routes.go",
+						"line": 153,
+						"column": 6,
+						"offset": 4325
+					}
 				}
 			},
 			"commands": {
