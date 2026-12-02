@@ -47,6 +47,7 @@ These pages document muxt in four kinds: tutorials, how-to guides, reference and
   - [`muxt generate-fake-server`](reference/commands/generate-fake-server.md)
   - [`muxt version`](reference/commands/version.md)
   - [`muxt documentation`](reference/commands/documentation.md)
+- [JSON Output](reference/json-output.md): the keys of `--format json`
 - [Template Name Syntax](reference/template-names.md): method, host, path, status, call
 - [Call Parameters](reference/call-parameters.md): what each argument binds and how it is parsed
 - [Call Results](reference/call-results.md): what a method may return and how it renders

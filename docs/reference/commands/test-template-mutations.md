@@ -253,10 +253,12 @@ The revision is read with `git archive`. [reference_test_template_mutations_diff
 
 ## JSON
 
-`--format json` carries the text report plus each mutant's source, replacement and duration:
+`--format json` is one [`Mutations`](../json-output.md#mutations) object: the text report plus each mutant's source and replacement, and a [position](../json-output.md#positions-and-identifiers) for each call site and mutant. Every `file` is absolute. This is the output of `muxt test-template-mutations --dry-run --format json --seed 1` on the project of the script linked below, with the paths shortened to `/home/me/server`, `muxt_version` as the script pins it, and the second and third results left out:
 
 ```json
 {
+	"schema": 1,
+	"muxt_version": "(devel)",
 	"dry_run": true,
 	"seed": 1,
 	"templates": 1,
@@ -267,24 +269,65 @@ The revision is read with `git archive`. [reference_test_template_mutations_diff
 	"skipped": 0,
 	"groups": [
 		{
-			"call_site": "template.go:20:9",
+			"call_site": {
+				"file": "/home/me/server/template.go",
+				"line": 20,
+				"column": 9,
+				"offset": 294
+			},
 			"entry": "greeting",
-			"data_type": "server.Greeting",
+			"data_type": {
+				"text": "server.Greeting",
+				"names": [
+					{
+						"name": "Greeting",
+						"package": "server",
+						"position": {
+							"file": "/home/me/server/template.go",
+							"line": 14,
+							"column": 6,
+							"offset": 189
+						},
+						"start": 0,
+						"end": 15
+					}
+				]
+			},
 			"templates": [
 				{
 					"template": "greeting",
-					"file": "templates.gohtml",
-					"data_type": "server.Greeting",
+					"file": "/home/me/server/templates.gohtml",
+					"data_type": {
+						"text": "server.Greeting",
+						"names": [
+							{
+								"name": "Greeting",
+								"package": "server",
+								"position": {
+									"file": "/home/me/server/template.go",
+									"line": 14,
+									"column": 6,
+									"offset": 189
+								},
+								"start": 0,
+								"end": 15
+							}
+						]
+					},
 					"via_template_call": false,
 					"complexity": 2,
 					"results": [
 						{
 							"status": "PEND",
-							"operator": "if-false",
-							"line": 1,
-							"column": 39,
-							"original": "{{if .Loud}}",
-							"mutated": "false"
+							"operator": "action-zero",
+							"position": {
+								"file": "/home/me/server/templates.gohtml",
+								"line": 1,
+								"column": 29,
+								"offset": 28
+							},
+							"original": "{{.Name}}",
+							"mutated": "\"\""
 						}
 					]
 				}
@@ -295,7 +338,7 @@ The revision is read with `git archive`. [reference_test_template_mutations_diff
 }
 ```
 
-A run adds `seconds` per result and a top-level `baseline` object with `passed` and `seconds`. When the pre-pass learned the coverage, a run adds `"coverage_known": true`. When any mutant is unreached, it also adds `unreached`, which lists each unreached mutant's template, file, line, column, operator and replacement. A run with `--include-uncovered-nodes` adds `"include_uncovered_nodes": true`. A `--diff` run adds `diff`, plus `unchanged` when any template was left alone or `diff_error` when the revision could not be read. [reference_test_template_mutations_json.txt](../../../cmd/muxt/testdata/reference_test_template_mutations_json.txt)
+A run adds `seconds` per result and a top-level `baseline` object with `passed` and `seconds`. When the pre-pass learned the coverage, a run adds `"coverage_known": true`. When any mutant is unreached, it also adds `unreached`, which lists each unreached mutant's template, file, position, operator and replacement. A run with `--include-uncovered-nodes` adds `"include_uncovered_nodes": true`. A `--diff` run adds `diff`, plus `unchanged` when any template was left alone or `diff_error` when the revision could not be read. [reference_test_template_mutations_json.txt](../../../cmd/muxt/testdata/reference_test_template_mutations_json.txt)
 
 ## Limitations
 

@@ -40,8 +40,9 @@ type Identifier struct {
 	// Package is the import path of the declaring package; it is absent for
 	// a builtin such as string or error.
 	Package string `json:"package,omitzero"`
-	// Position is the declaration; it is absent for a builtin, and for a
-	// declaration go/types does not know the place of.
+	// Position is the declaration; it is absent for a builtin, for a
+	// declaration go/types does not know the place of, and, in Module, for a
+	// declaration parsing the module's files did not find.
 	Position *Position `json:"position,omitzero"`
 }
 

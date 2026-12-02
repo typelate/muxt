@@ -50,11 +50,15 @@ Overrides:
       kept:     /home/me/app/workspace/over.gohtml:1:1
 ```
 
-`--format json` has an `Overrides` array of `{Name, Replaced, Kept}`.
+`--format json` has an `overrides` array of `{name, replaced, kept}`; `replaced` and `kept` are [positions](json-output.md#positions-and-identifiers).
+
+### JSON output
+
+`--format json` prints one object: `schema`, `muxt_version`, and for `muxt`, `list-template-calls` and `list-template-callers` a `sets` array with one element for each templates variable of each package run. Every key, and every position and identifier in it, is in [JSON output](json-output.md); the structs that decode it are in the package `github.com/typelate/muxt/output/schema1`.
 
 ### Keyed output
 
-A run with no flags in the directory of a [`muxt.json`](muxt-json.md) is keyed, however many entries the file has: `check`, `list-template-calls`, `list-template-callers`, bare `muxt` and `generate -v` print each package's key on a line of its own ahead of its output, and `--format json` is one array of objects with a `Key`. A run in a package directory, or one configured by flags, prints no key, and its JSON is the object alone.
+A run with no flags in the directory of a [`muxt.json`](muxt-json.md) is keyed, however many entries the file has: `check`, `list-template-calls`, `list-template-callers`, bare `muxt` and `generate -v` print each package's key on a line of its own ahead of its output, and `--format json` is one object whose `sets` has an element for each templates variable of each entry, each with its `key` and `entry`. A run in a package directory, or one configured by flags, prints no key, and no element of its `sets` has a `key`.
 
 ## Flags
 
@@ -66,7 +70,7 @@ A run with no flags in the directory of a [`muxt.json`](muxt-json.md) is keyed, 
 | `--use-templates-variable` | `templates` | Package-level `*template.Template` variable. Repeatable ([templates-variable.md](templates-variable.md#multiple-template-variables)). Not accepted by `explore-module`, `generate-fake-server`, or `version`. |
 | `--use-receiver-type` | | Type whose method signatures give each call its parameter and result types ([type resolution](call-parameters.md#type-resolution)). Accepted by the root command and `generate`; `check` reads it from the generated file. |
 | `--use-receiver-type-package` | current package | Import path that holds `--use-receiver-type`. Accepted by the root command and `generate`. |
-| `--format` | `text` | `text` or `json`. Accepted by the root command, `explore-module`, the list commands, and `test-template-mutations`. |
+| `--format` | `text` | `text` or `json` ([JSON output](json-output.md)). Accepted by the root command, `explore-module`, the list commands, and `test-template-mutations`. |
 | `-v, --verbose` | `false` | More output; each command page says what. Accepted by every command but `test`, `documentation`, `completion`, `help`, `generate config` and `generate def`; `fmt` prints the regions it leaves as written ([fmt](commands/fmt.md#what-is-left-as-written)); `list-template-calls`, `list-template-callers`, `explore-module` and `generate-fake-server` accept it and print no more. `muxt --version` prints what `muxt version` prints. |
 
 ```bash
