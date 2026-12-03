@@ -51,7 +51,10 @@ type Identifier struct {
 type Type struct {
 	// Text is the type as Go writes it, such as "*TemplateData[*Server, []Row]".
 	Text string `json:"text"`
-	// Names has one element per mention, in the order of Text.
+	// Names has one element per mention, in the order of Text. A mention
+	// runs from Start to End in Text and includes the package qualifier as
+	// written: in "[]data.View" the mention is "data.View" and its name is
+	// "View".
 	Names []TypeName `json:"names,omitzero"`
 }
 
@@ -220,8 +223,9 @@ type TemplateReference struct {
 	// enclosing template's name, not Name. It is absent when the name is not
 	// a string literal.
 	NamePosition *Position `json:"name_position,omitzero"`
-	// Data is the type the template is given; it is absent when muxt does
-	// not know it.
+	// Data is the type the template is given. A {{template}} action with no
+	// argument gives nil, and its text is "untyped nil". It is absent when
+	// muxt does not know the type.
 	Data *Type `json:"data,omitzero"`
 	// Receiver is the type of the receiver of the template data, when Data is
 	// the set's template data type, such as RoutesReceiver in

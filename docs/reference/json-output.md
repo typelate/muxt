@@ -53,7 +53,7 @@ Type is a Go type as text, with each mention of a named type in it.
 | Key | JSON type | Description |
 |---|---|---|
 | `text` | string | Text is the type as Go writes it, such as "*TemplateData[*Server, []Row]". |
-| `names` | array of [TypeName](#typename), optional | Names has one element per mention, in the order of Text. |
+| `names` | array of [TypeName](#typename), optional | Names has one element per mention, in the order of Text. A mention runs from Start to End in Text and includes the package qualifier as written: in "[]data.View" the mention is "data.View" and its name is "View". |
 
 #### TypeName
 
@@ -194,7 +194,7 @@ TemplateReference is one {{template}} action or ExecuteTemplate call.
 | `kind` | string | Kind is "template" or "execute_template". |
 | `position` | [Position](#position) | Position is the stretch of the reference: for a {{template}} action (or the opening clause of a {{block}}), from its "{{" to the byte after its "}}"; for an ExecuteTemplate call, the whole call expression, from its first byte to the byte after its closing parenthesis. |
 | `name_position` | [Position](#position), optional | NamePosition is the stretch of the called template's name inside its quotes, in either listing: in list-template-callers it reads the enclosing template's name, not Name. It is absent when the name is not a string literal. |
-| `data` | [Type](#type), optional | Data is the type the template is given; it is absent when muxt does not know it. |
+| `data` | [Type](#type), optional | Data is the type the template is given. A {{template}} action with no argument gives nil, and its text is "untyped nil". It is absent when muxt does not know the type. |
 | `receiver` | [Type](#type), optional | Receiver is the type of the receiver of the template data, when Data is the set's template data type, such as RoutesReceiver in "*TemplateData[RoutesReceiver, any]"; it is absent otherwise. |
 | `result` | [Type](#type), optional | Result is the type of the result of the template data, such as "any" in "*TemplateData[RoutesReceiver, any]"; it is absent when Receiver is. |
 
