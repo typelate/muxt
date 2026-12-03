@@ -1013,6 +1013,34 @@ func TestTemplateNodeTypeHook(t *testing.T) {
 	assert.Contains(t, call.typeString, "string", "type should contain string field")
 }
 
+func TestTemplateNodeTypeHookCalledForEveryAction(t *testing.T) {
+	testPkg := find(t, loadPkg(), func(p *packages.Package) bool {
+		return p.Name == packageName
+	})
+
+	tmpl := htt.New[*types.Signature]("main")
+	tmpl, err := tmpl.Parse(`{{define "sub"}}hi{{end}}{{template "sub"}}{{template "sub" .}}{{template "sub" nil}}{{template "sub" .Nope}}{{template "sub" (printf 1)}}`)
+	require.NoError(t, err)
+
+	global := check.NewGlobal(testPkg.Types, testPkg.Fset, tmpl, check.DefaultFunctions(testPkg.Types))
+	var dots []string
+	global.InspectTemplateNode = func(_ *htt.TemplateNode, _ *htt.Tree, tp types.Type, _ check.Definition) {
+		if tp == nil {
+			dots = append(dots, "absent")
+			return
+		}
+		dots = append(dots, tp.String())
+	}
+
+	tree, ok := tmpl.FindTree("main")
+	require.True(t, ok)
+	err = check.Execute(global, tree, types.Typ[types.String])
+	require.Error(t, err, "an argument that does not type check is still reported")
+	assert.Contains(t, err.Error(), "nil is not a command")
+	assert.Equal(t, []string{"untyped nil", "string", "absent", "absent", "absent"}, dots,
+		"dot type of each action; absent when its argument does not type check")
+}
+
 func TestNodeTypeHook(t *testing.T) {
 	testPkg := find(t, loadPkg(), func(p *packages.Package) bool {
 		return p.Name == packageName

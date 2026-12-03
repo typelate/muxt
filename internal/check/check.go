@@ -602,13 +602,15 @@ type Global struct {
 	Qualifier types.Qualifier
 }
 
-// TemplateNodeInspectorFunc is called for each {{template}} node whose
-// pipeline type checks.
+// TemplateNodeInspectorFunc is called for each {{template}} node, and each
+// {{block}}, which is one.
 //
 // The tree is the one holding node, the tree the node was written in, not
 // the tree of the template it invokes; use it to locate node, for example
 // with its Position method. The type is the dot flowing into the invoked
-// template, and def locates where that template was defined. A node
+// template, or nil when the node's argument does not type check: the
+// error is reported by Execute, and the invoked template is not walked
+// through that node. def locates where the invoked template was defined. A node
 // naming a template that does not exist still reaches the inspector, with
 // a zero def.
 type TemplateNodeInspectorFunc func(node *htt.TemplateNode, t *htt.Tree, tp types.Type, def Definition)
@@ -1134,13 +1136,14 @@ func (s *scope) checkTemplateNode(tree *htt.Tree, dot types.Type, n *htt.Templat
 			// so only the pipe and the template lookup are checked.
 			errs = append(errs, err)
 			pipeOK = false
+			x = nil
 		} else {
 			x = downgradeUntyped(tp)
 		}
 	} else {
 		x = types.Typ[types.UntypedNil]
 	}
-	if fn := s.global.InspectTemplateNode; fn != nil && pipeOK {
+	if fn := s.global.InspectTemplateNode; fn != nil {
 		fn(n, tree, x, s.global.definition(n.Name))
 	}
 	childTree, ok := s.global.trees.FindTree(n.Name)

@@ -1,0 +1,276 @@
+Every {{template}} action is listed. One whose argument does not type check has no data type.
+
+Command line: muxt list-template-callers
+-- config.json --
+{
+	"TemplatesVariables": [
+		"templates"
+	],
+	"FilterTemplates": null
+}
+-- index.gohtml --
+{{define "x"}}hi{{end}}
+{{define "page"}}
+{{template "x"}}
+{{template "x" .}}
+{{template "x" nil}}
+{{template "x" .Nope}}
+{{template "x" (printf 1)}}
+{{template "x"}}
+{{end}}
+-- server.go --
+package server
+
+import "io"
+
+type Page struct{}
+
+func Render(w io.Writer, page Page) error {
+	return templates.ExecuteTemplate(w, "page", page)
+}
+-- want/stdout.json --
+{
+	"schema": 0,
+	"muxt_version": "(devel)",
+	"sets": [
+		{
+			"package": {
+				"path": "example.com/server",
+				"dir": "$DIR"
+			},
+			"templates_variable": {
+				"name": "templates",
+				"package": "example.com/server",
+				"position": {
+					"file": "$DIR/templates.go",
+					"line": 11,
+					"column": 5,
+					"offset": 106
+				}
+			},
+			"templates": [
+				{
+					"name": "page",
+					"references": [
+						{
+							"name": "page",
+							"kind": "execute_template",
+							"position": {
+								"file": "$DIR/server.go",
+								"line": 8,
+								"column": 9,
+								"offset": 101,
+								"end_line": 8,
+								"end_column": 51,
+								"end_offset": 143
+							},
+							"name_position": {
+								"file": "$DIR/server.go",
+								"line": 8,
+								"column": 39,
+								"offset": 131,
+								"end_line": 8,
+								"end_column": 43,
+								"end_offset": 135
+							},
+							"data": {
+								"text": "Page",
+								"names": [
+									{
+										"name": "Page",
+										"package": "example.com/server",
+										"position": {
+											"file": "$DIR/server.go",
+											"line": 5,
+											"column": 6,
+											"offset": 34
+										},
+										"start": 0,
+										"end": 4
+									}
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "x",
+					"references": [
+						{
+							"name": "page",
+							"kind": "template",
+							"position": {
+								"file": "$DIR/index.gohtml",
+								"line": 3,
+								"column": 1,
+								"offset": 42,
+								"end_line": 3,
+								"end_column": 17,
+								"end_offset": 58
+							},
+							"name_position": {
+								"file": "$DIR/index.gohtml",
+								"line": 3,
+								"column": 13,
+								"offset": 54,
+								"end_line": 3,
+								"end_column": 14,
+								"end_offset": 55
+							},
+							"data": {
+								"text": "untyped nil"
+							}
+						},
+						{
+							"name": "page",
+							"kind": "template",
+							"position": {
+								"file": "$DIR/index.gohtml",
+								"line": 4,
+								"column": 1,
+								"offset": 59,
+								"end_line": 4,
+								"end_column": 19,
+								"end_offset": 77
+							},
+							"name_position": {
+								"file": "$DIR/index.gohtml",
+								"line": 4,
+								"column": 13,
+								"offset": 71,
+								"end_line": 4,
+								"end_column": 14,
+								"end_offset": 72
+							},
+							"data": {
+								"text": "Page",
+								"names": [
+									{
+										"name": "Page",
+										"package": "example.com/server",
+										"position": {
+											"file": "$DIR/server.go",
+											"line": 5,
+											"column": 6,
+											"offset": 34
+										},
+										"start": 0,
+										"end": 4
+									}
+								]
+							}
+						},
+						{
+							"name": "page",
+							"kind": "template",
+							"position": {
+								"file": "$DIR/index.gohtml",
+								"line": 5,
+								"column": 1,
+								"offset": 78,
+								"end_line": 5,
+								"end_column": 21,
+								"end_offset": 98
+							},
+							"name_position": {
+								"file": "$DIR/index.gohtml",
+								"line": 5,
+								"column": 13,
+								"offset": 90,
+								"end_line": 5,
+								"end_column": 14,
+								"end_offset": 91
+							}
+						},
+						{
+							"name": "page",
+							"kind": "template",
+							"position": {
+								"file": "$DIR/index.gohtml",
+								"line": 6,
+								"column": 1,
+								"offset": 99,
+								"end_line": 6,
+								"end_column": 23,
+								"end_offset": 121
+							},
+							"name_position": {
+								"file": "$DIR/index.gohtml",
+								"line": 6,
+								"column": 13,
+								"offset": 111,
+								"end_line": 6,
+								"end_column": 14,
+								"end_offset": 112
+							}
+						},
+						{
+							"name": "page",
+							"kind": "template",
+							"position": {
+								"file": "$DIR/index.gohtml",
+								"line": 7,
+								"column": 1,
+								"offset": 122,
+								"end_line": 7,
+								"end_column": 28,
+								"end_offset": 149
+							},
+							"name_position": {
+								"file": "$DIR/index.gohtml",
+								"line": 7,
+								"column": 13,
+								"offset": 134,
+								"end_line": 7,
+								"end_column": 14,
+								"end_offset": 135
+							}
+						},
+						{
+							"name": "page",
+							"kind": "template",
+							"position": {
+								"file": "$DIR/index.gohtml",
+								"line": 8,
+								"column": 1,
+								"offset": 150,
+								"end_line": 8,
+								"end_column": 17,
+								"end_offset": 166
+							},
+							"name_position": {
+								"file": "$DIR/index.gohtml",
+								"line": 8,
+								"column": 13,
+								"offset": 162,
+								"end_line": 8,
+								"end_column": 14,
+								"end_offset": 163
+							},
+							"data": {
+								"text": "untyped nil"
+							}
+						}
+					]
+				}
+			]
+		}
+	]
+}
+-- want/stdout.txt --
+
+template "page" called by:
+
+  - server.go:8:9 execute_template "page" Page
+
+
+template "x" called by:
+
+  - index.gohtml:3:12 template "page" untyped nil
+  - index.gohtml:4:12 template "page" Page
+  - index.gohtml:5:12 template "page"
+  - index.gohtml:6:12 template "page"
+  - index.gohtml:7:12 template "page"
+  - index.gohtml:8:12 template "page" untyped nil
+
+

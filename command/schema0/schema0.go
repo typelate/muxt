@@ -225,7 +225,8 @@ type TemplateReference struct {
 	NamePosition *Position `json:"name_position,omitzero"`
 	// Data is the type the template is given. A {{template}} action with no
 	// argument gives nil, and its text is "untyped nil". It is absent when
-	// muxt does not know the type.
+	// muxt does not know the type, as when the action's argument does not
+	// type check.
 	Data *Type `json:"data,omitzero"`
 	// Receiver is the type of the receiver of the template data, when Data is
 	// the set's template data type, such as RoutesReceiver in

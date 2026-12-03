@@ -162,7 +162,7 @@ func templateCalls(lt *checked, tree *htt.Tree, dot types.Type) []templateCall {
 	// before the failure, which is better than none: muxt check is where
 	// a type error should be reported, not here.
 	_ = executeWith(lt, tree, dot, func(node *htt.TemplateNode, in *htt.Tree, tp types.Type, _ check.Definition) {
-		if in != tree {
+		if in != tree || tp == nil {
 			return
 		}
 		if _, again := passed[node]; again {
